@@ -21,6 +21,15 @@ jobs:
           ls -l app/src/main/assets/runtime.zip
           unzip -l app/src/main/assets/runtime.zip | head -20
 
+      # Stable signing key so updates install over the previous version.
+      - name: Restore signing key
+        env:
+          KEYSTORE: ${{ secrets.LH_KEYSTORE_B64 }}
+        run: |
+          mkdir -p signing
+          printf '%s' "$KEYSTORE" | base64 -d > signing/lh.p12
+          test -s signing/lh.p12
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
