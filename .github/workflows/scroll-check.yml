@@ -61,9 +61,20 @@ jobs:
           npm install --no-audit --no-fund playwright@1.49.1
           npx playwright install --with-deps chromium
 
-      - name: Touch-scroll checks (Chromium, 392x830)
+      # Two passes: the plain app, then the app with the APK's injected
+      # mobile.css / mobile.js. The plain pass proves the layout; the injected
+      # pass proves the layer the phone actually runs.
+      - name: Touch-scroll checks — plain app
         run: |
           cp -r pack/fixtures .
           node pack/scripts/scroll-check.mjs
+        env:
+          STANDALONE: app/.next/standalone
+
+      - name: Touch-scroll checks — with APK injection
+        run: |
+          INJECT=1 PORT=3998 \
+            MOBILE_CSS="$PWD/fixtures/mobile.css" MOBILE_JS="$PWD/fixtures/mobile.js" \
+            node pack/scripts/scroll-check.mjs
         env:
           STANDALONE: app/.next/standalone

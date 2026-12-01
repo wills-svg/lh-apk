@@ -1,0 +1,140 @@
+/* LearnHarness phone overrides (injected by the Android WebView).
+   Everything lives inside the media query: desktop is untouched.
+   Rule: no new colours, gradients, shadows or fonts — only layout, size and
+   spacing, expressed with the app's own CSS variables. */
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+
+  /* ── Sidebar → overlay drawer ─────────────────────────────────────
+     The app's own Open/Close sidebar buttons keep driving it: closed means
+     the <aside> collapses to width 0, open means we float it above main. */
+  aside.sidebar-motion {
+    position: fixed !important; inset: 0 auto 0 0; z-index: 60;
+    max-width: 86vw;
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,0);
+    transition: box-shadow .2s ease, width .2s ease !important;
+    overscroll-behavior: contain;
+  }
+  html.lh-drawer-open aside.sidebar-motion { box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }
+  /* main always gets the full width */
+  aside.sidebar-motion + main { width: 100vw; flex: 1 0 100vw; }
+
+  /* Bigger touch targets in the drawer */
+  aside.sidebar-motion button { min-height: 40px; }
+  aside.sidebar-motion .lh-overlay-scroll a,
+  aside.sidebar-motion .lh-overlay-scroll [role="button"] { min-height: 44px; }
+
+  /* ── Toolbars do not squeeze ──────────────────────────────────────
+     The stats bar packs a mode switch, dictation, model and thinking
+     controls into one row; on a phone the last ones were crushed to a few
+     pixels. Let the row wrap instead of shrinking. */
+  [data-testid="stats-bar"] { flex-wrap: wrap; row-gap: .375rem; column-gap: .5rem; }
+  [data-testid="stats-bar"] > * { min-width: 0; }
+  [data-testid="dictation-toggle"] { flex: 0 0 auto; min-width: 2rem; }
+  [data-testid="home-mode-switch"] { flex-wrap: wrap; }
+  [data-testid="home-mode-switch"] button { min-height: 2rem; padding-inline: .5rem; }
+
+  /* Any control smaller than a fingertip gets a floor, not a redesign. */
+  /* Fingertip floor for every control, header chrome included (the top-bar
+     Chains / Extract files / Close buttons were 28px tall). Text size and
+     colours are untouched — only the box grows. */
+  main button, header button, [role="dialog"] button, [role="menu"] button,
+  [data-slot="button"], a[data-slot="button"], [role="switch"], [role="tab"] { min-height: 2.25rem; }
+  [role="switch"] { min-width: 2.25rem; }
+  /* Icon-only chrome buttons (e.g. refresh) are square-ish; widen, don't stretch. */
+  [role="dialog"] button[aria-label][class*="size-"],
+  header button[aria-label][class*="size-"] { min-width: 2.25rem; }
+  [data-testid="stats-bar"] button, [data-testid="stats-bar"] [role="button"] { min-height: 2.25rem; }
+  /* Icon-only buttons get a square hit area, not a wider one. */
+  button[aria-label][class*="size-7"], button[aria-label][class*="size-6"] { min-width: 2.25rem; }
+
+  /* ── Settings: a 920×620 desktop dialog → a phone sheet ───────────
+     The frame is a fixed-size card with a 12rem side nav; on a phone that
+     leaves the content column ~160px wide and truncates every label.
+     Make it full-bleed, then stack the nav on top as a scrolling chip row. */
+  [data-testid="settings-dialog"] {
+    width: 100vw !important; max-width: 100vw !important;
+    height: 100vh !important; height: 100dvh !important; max-height: 100dvh !important;
+    border: 0 !important; border-radius: 0 !important;
+    margin: 0 !important;
+  }
+  [data-testid="settings-dialog"] > header { height: 3.25rem; padding-inline: 1rem; }
+
+  /* header + (nav, content) → header / nav chip row / content */
+  [data-testid="settings-dialog"] > div { flex-direction: column; }
+
+  /* The chip row scrolls horizontally; its overflow is intentional, so it must
+     not be counted (nor allowed to widen the document). */
+  [data-testid="settings-dialog"] > div { overflow-x: clip; }
+  [data-testid="settings-nav"] {
+    width: auto !important; max-width: 100%; flex: 0 0 auto;
+    flex-direction: row !important; flex-wrap: nowrap;
+    gap: .25rem; padding: .5rem;
+    overflow-x: auto; overflow-y: hidden;
+    border-right: 0 !important; border-bottom: 1px solid var(--border);
+    scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  [data-testid="settings-nav"]::-webkit-scrollbar { display: none; }
+  [data-testid="settings-nav"] > div { flex: 0 0 auto; }
+  [data-testid="settings-nav"] hr { display: none; }
+  [data-testid="settings-nav"] button {
+    width: auto !important; white-space: nowrap;
+    min-height: 2.25rem; padding-inline: .75rem;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+  }
+  [data-testid="settings-nav"] button[aria-current="true"] { border-color: var(--muted-foreground); }
+
+  [data-testid="settings-content"] { width: 100%; }
+
+  /* Section bodies: no fixed two-column grids, no overflowing controls. */
+  [data-testid="settings-content"] [class*="grid-cols-2"],
+  [data-testid="settings-content"] [class*="grid-cols-3"] { grid-template-columns: minmax(0, 1fr) !important; }
+  [data-testid="settings-content"] input,
+  [data-testid="settings-content"] select,
+  [data-testid="settings-content"] textarea { max-width: 100%; }
+  [data-testid="settings-content"] pre,
+  [data-testid="settings-content"] table { max-width: 100%; overflow-x: auto; }
+  [data-testid="settings-content"] [class*="whitespace-nowrap"] { white-space: normal; }
+
+  /* Inline text links inside settings ("key ↗", doc links) are 15px tall;
+     give them a padded hit area without changing how they look. */
+  [data-testid="settings-content"] p a,
+  [data-testid="settings-content"] button a,
+  [data-testid="settings-content"] span a {
+    display: inline-block; padding-block: .55rem; padding-inline: .35rem;
+    margin-block: -.4rem; margin-inline: -.35rem;
+  }
+
+  /* ── Menus / popovers fit the screen ───────────────────────────── */
+  [data-radix-popper-content-wrapper],
+  [role="menu"], [role="listbox"] { max-width: calc(100vw - 1.5rem) !important; }
+  [role="menuitem"], [role="option"] { min-height: 2.25rem; }
+
+  /* Dialogs other than settings (setup, new chat, confirm) also go sheet. */
+  [role="dialog"][aria-modal="true"]:not([data-testid="settings-dialog"]) {
+    max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem);
+  }
+
+  /* ── Touch scrolling (owner report: "scroll is fucked on quiz and chat")
+     ──────────────────────────────────────────────────────────────────────
+     The transcript and the quiz dock are two independent scrollers stacked
+     as siblings. On Android WebView that needs three things the desktop
+     never asked for: momentum, an explicit vertical pan axis, and a
+     decision about where a swipe goes when a scroller is already at its
+     edge. No colour, type or spacing changes — behaviour only. */
+  [data-session-surface] [role="log"],
+  [data-session-surface] [role="log"] > *,
+  [data-dock-scroll-area],
+  [data-dock-viewport] {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  /* The transcript owns the screen; a swipe must never rubber-band the page
+     behind it. */
+  [data-session-surface] [role="log"] > * { overscroll-behavior-y: contain; }
+  /* The quiz dock hands its overflow BACK to the transcript instead of
+     swallowing it: at the top of the question you keep swiping and the
+     conversation moves (the desktop wheel hand-off, for fingers). */
+  [data-dock-scroll-area] { overscroll-behavior-y: auto; }
+
+}

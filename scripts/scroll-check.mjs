@@ -21,11 +21,13 @@ const W = 392, H = 830;
 const STANDALONE = process.env.STANDALONE || ".next/standalone";
 const DATA = join(process.cwd(), ".scroll-data");
 
+const { readFileSync } = await import("node:fs");
+const INJECT = process.env.INJECT === "1";
 const results = [];
 const log = (...a) => console.log(...a);
 function check(name, ok, detail) {
 	results.push({ name, ok, detail });
-	log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
+	log(`${ok ? "PASS" : "FAIL"}  [${INJECT ? "injected" : "plain"}] ${name}${detail ? "  — " + detail : ""}`);
 }
 
 async function waitForServer(url, ms = 90_000) {
@@ -105,6 +107,13 @@ async function transcriptState(page) {
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 200)));
 
+	if (INJECT) {
+		// The APK injects these; they are the one layer the plain build lacks.
+		await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
+		await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });
+		await page.waitForTimeout(400);
+	}
+
 	/* ── 1. chat transcript ─────────────────────────────────────────── */
 	await page.goto(base + "/chat/chat_scrolltest_0001", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
@@ -127,6 +136,10 @@ async function transcriptState(page) {
 	/* ── 2. quiz dock must not bury the transcript ──────────────────── */
 	await page.goto(base + "/chat/chat_scrolltest_quiz", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
+	if (INJECT) {
+		await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
+		await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });
+	}
 	await page.waitForTimeout(1800);
 
 	const quiz = await page.evaluate(() => {
