@@ -53,6 +53,21 @@ async function drag(cdp, from, to, steps = 12) {
 	await new Promise((r) => setTimeout(r, 350));
 }
 
+/** Wait until the measured layout stops changing. The dock's height budget is
+ *  computed from live geometry, so sampling mid-settle reports nonsense (it
+ *  flipped between 0px and 358px of visible transcript between runs). */
+async function settle(page, sample, ms = 5000) {
+	let last = null, stable = 0;
+	const until = Date.now() + ms;
+	while (Date.now() < until) {
+		const now = await sample();
+		const sig = JSON.stringify(now);
+		if (sig === last) { if (++stable >= 3) return now; } else { stable = 0; last = sig; }
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	return last;
+}
+
 /** The transcript scroller: the innermost scrollable box inside role="log". */
 const TRANSCRIPT = `(() => {
   const log = document.querySelector('[data-session-surface] [role="log"]');
@@ -152,7 +167,7 @@ async function transcriptState(page) {
 	}
 	await page.waitForTimeout(1800);
 
-	const quiz = await page.evaluate(() => {
+	const quiz = await settle(page, () => page.evaluate(() => {
 		const dock = document.querySelector('[data-dock-viewport]');
 		const log = document.querySelector('[data-session-surface] [role="log"]');
 		const scroller = [...(log ? log.querySelectorAll('*') : [])].find((el) => {
@@ -177,7 +192,7 @@ async function transcriptState(page) {
 		return { hasQuestion: !!document.querySelector('[data-testid="question-dock"]'),
 			visibleTranscriptPx: visible(),
 			dockTop: dock ? Math.round(dock.getBoundingClientRect().top) : null };
-	});
+	}));
 	log("quiz layout:", JSON.stringify(quiz));
 	check("quiz actually rendered", quiz.hasQuestion === true, `question-dock present=${quiz.hasQuestion}`);
 	check("transcript stays visible with the quiz open", quiz.visibleTranscriptPx >= 120,
