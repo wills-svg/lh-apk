@@ -81,9 +81,21 @@ async function applyInjection(page) {
 		await page.waitForTimeout(200);
 	}
 	if (!INJECT) return;
+	const surf = () => page.evaluate(() => {
+		const el = document.querySelector('[data-session-surface]');
+		if (!el) return null;
+		const cs = getComputedStyle(el);
+		return { h: Math.round(el.getBoundingClientRect().height), height: cs.height,
+			dvhSupported: CSS.supports('height', '100dvh'),
+			inlineHeight: el.style.height || null, cls: el.className };
+	});
+	log("  inject: before      ", JSON.stringify(await surf()));
 	await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
+	await page.waitForTimeout(300);
+	log("  inject: after css   ", JSON.stringify(await surf()));
 	await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });
 	await page.waitForTimeout(500);
+	log("  inject: after js    ", JSON.stringify(await surf()));
 }
 
 /** Wait until a real transcript scroller exists and overflows. The injected
