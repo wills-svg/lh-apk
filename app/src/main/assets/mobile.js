@@ -52,8 +52,10 @@
     document.addEventListener('click', function (e) {
       if (!mq.matches || !isOpen()) return;
       var a = aside(); var t = e.target;
+      // Portalled dialogs have their own interaction handling, not the drawer's.
+      if (t.closest && t.closest('[role="dialog"], [role="menu"], [role="listbox"]')) return;
       if (a && !a.contains(t)) { e.preventDefault(); e.stopPropagation(); close(); return; }
-      var hit = t.closest && t.closest('a[href], .lh-overlay-scroll [role="button"], .lh-overlay-scroll button');
+      var hit = t.closest && t.closest('a[href], [data-testid="new-session"], [data-testid="new-session-practice"], [data-testid="settings-entry"], [data-testid="session-row"], .lh-overlay-scroll [role="button"], .lh-overlay-scroll button');
       if (hit && a.contains(hit)) setTimeout(close, 120);
     }, true);
 

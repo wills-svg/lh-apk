@@ -21,7 +21,7 @@ for(const row of c.providers) if(row.apiKey || row.authRef) throw Error('Credent
 JS
 cp "$PREFIX/etc/tls/cert.pem" "$P/etc/cert.pem"
 printf 'openssl_conf = openssl_init\n[openssl_init]\nproviders = providers\n[providers]\ndefault = default_provider\n[default_provider]\nactivate = 1\n' > "$P/etc/openssl.cnf"
-printf '3.3\n' > "$P/VERSION"
+printf '3.3.1\n' > "$P/VERSION"
 # Remove compiled Termux library search paths. Resolve all bundled dependencies
 # through their location, not through an accidentally readable Termux install.
 patchelf --set-rpath '$ORIGIN/../lib' "$P/bin/node"

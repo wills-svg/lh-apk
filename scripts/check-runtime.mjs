@@ -15,6 +15,14 @@ assert.equal(catalog.models.length,0,'fresh install must not inherit host keys')
 console.log('Fresh catalog has no inherited credentials');
 const plugins=await req('/api/plugins');
 fs.writeFileSync(process.env.PREFIX+'/tmp/lh-plugins33.json',JSON.stringify(plugins,null,2));
+for (const id of ['coding-questions','drawing-pad','flashcards','rich-code-blocks']) {
+ assert.ok(plugins.plugins.some(p=>p.id===id));
+ for (const enabled of [true,false]) {
+  const result=await req('/api/plugins/'+id,{method:'PUT',body:JSON.stringify({enabled})});
+  const p=result.plugins.find(p=>p.id===id);
+  assert.equal(p?.status,enabled?'active':'disabled',p?.error);
+ }
+}
 const keys=await req('/api/keys');
 for(const id of ['free-pi','free-pi-2','fasfas','tokenmax','numes']) assert.ok(keys.providers.some(p=>p.id===id),id+' missing from key settings');
 await req('/');

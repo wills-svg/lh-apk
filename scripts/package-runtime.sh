@@ -16,8 +16,11 @@ walk(root);
 for(const f of ['auth.json','.env','.env.local','data'])if(fs.existsSync(path.join(root,f)))throw Error('Personal state included: '+f);
 console.log(`Credential audit passed across ${count} files (no credential values logged).`);
 JS
-(cd "$P" && zip -q -6 -r "$A/runtime-3.3.zip" . -x '*.map')
-(cd "$A" && sha256sum runtime-3.3.zip > runtime-3.3.sha256)
+read -r V < "$P/VERSION"
+case "$V" in 3.3.1) ;; *) echo 'Unexpected staged runtime version'; exit 1;; esac
+test ! -e "$A/runtime-$V.zip"
+(cd "$P" && zip -q -6 -r "$A/runtime-$V.zip" . -x '*.map')
+(cd "$A" && sha256sum "runtime-$V.zip" > "runtime-$V.sha256")
 cd "$HOME/lh-apk"
-gh release upload runtime "$A/runtime-3.3.zip" "$A/runtime-3.3.sha256" --clobber
+gh release upload runtime "$A/runtime-$V.zip" "$A/runtime-$V.sha256"
 printf 'PACKAGE_AND_UPLOAD_OK\n'
