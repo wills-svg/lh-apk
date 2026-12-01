@@ -43,9 +43,29 @@
       document.addEventListener(t, markTouched, { capture: true, passive: true, once: true });
     });
     if (mq.matches) {
+      // At phone width the 288px drawer covers ~3/4 of the screen; while it is
+      // open a finger drag lands on the session list and the transcript cannot
+      // pan at all (verified in Chromium: drag inside the transcript is dead
+      // until the drawer closes). So the drawer starts closed and STAYS closed
+      // until the user opens it — the restore-on-mount and every later async
+      // reopen are refused outright. Tapping Open must win; nothing races it.
       close();
       setTimeout(function () { if (!touched) close(); }, 300);
       setTimeout(function () { if (!touched) close(); }, 1200);
+      setTimeout(function () { if (!touched) close(); }, 2500);
+      // Belt and braces: the app may re-open the drawer long after load
+      // (hydration, a settings round-trip). Watch for it and shut it again
+      // unless the user opened it themselves.
+      var userOpened = false;
+      document.addEventListener('pointerdown', function (e) {
+        if (e.target && e.target.closest && e.target.closest('button[aria-label="Open sidebar"], [data-testid="sidebar-open"]')) userOpened = true;
+      }, { capture: true, passive: true });
+      var refused = 0;
+      var guard = setInterval(function () {
+        if (userOpened || touched) { clearInterval(guard); return; }
+        if (isOpen() && refused++ < 8) close();
+      }, 700);
+      setTimeout(function () { clearInterval(guard); }, 15000);
     }
 
     // Tap outside the drawer closes it; picking a session/link inside closes it.

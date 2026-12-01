@@ -223,6 +223,11 @@ async function transcriptState(page) {
 			return { hasClose: !!btn, asideWidth: aside ? Math.round(aside.getBoundingClientRect().width) : 0 };
 		});
 		log("drawer:", JSON.stringify(drawer));
+		if (INJECT) {
+			// The injection's contract: the drawer never starts open at phone
+			// width, because while it is open nothing else can pan.
+			check("injection starts with the drawer closed", drawer.asideWidth <= 40, `aside width ${drawer.asideWidth}px`);
+		}
 		if (drawer.hasClose && drawer.asideWidth > 40) {
 			await page.click('button[aria-label="Close sidebar"]');
 			await page.waitForTimeout(600);
