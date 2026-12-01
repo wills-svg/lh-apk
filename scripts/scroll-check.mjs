@@ -177,17 +177,18 @@ async function transcriptState(page) {
 		const visible = () => {
 			if (!scroller) return 0;
 			const r = scroller.getBoundingClientRect();
+			if (r.top > window.innerHeight || r.bottom < 0) return 0; // off-screen entirely
 			const top = Math.max(r.top, 0);
-			// Subtract every dock element that covers this strip.
-			let covered = 0;
-			for (const el of document.querySelectorAll('[data-dock-viewport], [data-dock-viewport] *')) {
-				const b = el.getBoundingClientRect();
-				if (b.height && b.top < r.bottom && b.bottom > r.top) {
-					const o = Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
-					covered = Math.max(covered, o);
-				}
-			}
-			return Math.round(Math.max(0, r.bottom - top - covered));
+			// The only cover that matters is the dock block: a DESCENDANT of the
+			// dock whose rect happens to intersect the transcript strip (e.g. an
+			// element measured mid-morph, or a zero-height spacer reported tall
+			// by the transform) must not be treated as covering the whole strip.
+			// Take the union of dock-block intersections, not the max of parts.
+			const dockBlock = document.querySelector('[data-dock-viewport]')?.closest('.pointer-events-none');
+			if (!dockBlock) return Math.round(Math.max(0, r.bottom - top));
+			const d = dockBlock.getBoundingClientRect();
+			const overlap = Math.max(0, Math.min(d.bottom, r.bottom) - Math.max(d.top, r.top));
+			return Math.round(Math.max(0, (r.bottom - top) - overlap));
 		};
 		return { hasQuestion: !!document.querySelector('[data-testid="question-dock"]'),
 			visibleTranscriptPx: visible(),
