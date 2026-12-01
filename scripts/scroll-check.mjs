@@ -195,6 +195,26 @@ async function transcriptState(page) {
 
 	let st = await waitForScroller(page);
 	log("transcript:", JSON.stringify(st));
+	if (!st || st.max <= 100) {
+		// Evidence, not guesswork: what does the tree actually look like?
+		const dump = await page.evaluate(() => {
+			const surface = document.querySelector('[data-session-surface]');
+			const log = document.querySelector('[data-session-surface] [role="log"]');
+			const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+				return { top: Math.round(r.top), h: Math.round(r.height), overflowY: cs.overflowY, display: cs.display,
+					clientH: el.clientHeight, scrollH: el.scrollHeight }; };
+			const kids = log ? [...log.querySelectorAll('*')].slice(0, 6).map((el) => ({
+				tag: el.tagName.toLowerCase(), cls: (typeof el.className === "string" ? el.className : "").slice(0, 60),
+				...box(el) })) : [];
+			return { surface: box(surface), log: box(log), hasLog: !!log, kids,
+				docH: document.documentElement.scrollHeight, winH: window.innerHeight,
+				bodyOverflow: getComputedStyle(document.body).overflowY };
+		});
+		log("DIAG surface:", JSON.stringify(dump.surface));
+		log("DIAG log:", JSON.stringify(dump.log));
+		log("DIAG doc/win:", JSON.stringify({ docH: dump.docH, winH: dump.winH, bodyOverflow: dump.bodyOverflow }));
+		for (const k of dump.kids) log("DIAG kid:", JSON.stringify(k));
+	}
 	check("transcript is scrollable", !!st && st.max > 100, st ? `max=${st.max}` : "no scroller");
 
 	if (st && st.max > 100) {
