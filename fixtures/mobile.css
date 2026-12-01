@@ -137,4 +137,27 @@
      conversation moves (the desktop wheel hand-off, for fingers). */
   [data-dock-scroll-area] { overscroll-behavior-y: auto; }
 
+
+  /* ── THE dvh FALLBACK (root cause of "scroll does nothing") ──────────
+     Android 10's WebView (and any build older than Chromium 108) does not
+     understand `dvh`/`svh`. Tailwind's `h-dvh` on the session surface then
+     resolves to `height: auto`: the surface grows to the full transcript
+     height, no element ever becomes a scroll box, and a finger drag therefore
+     pans NOTHING — while the overlay scrollbar still works, because it sets
+     scrollTop programmatically on that already-expanded element. That exact
+     split (dead finger, working slider, unscrollable quiz card) is how this
+     bug reports itself.
+     `vh` is the unit those builds do understand. This only applies where dvh
+     is unsupported, so modern engines keep the dynamic behaviour. */
+  @supports not (height: 100dvh) {
+    [data-session-surface],
+    .h-dvh { height: 100vh !important; }
+    html, body { height: 100%; }
+    /* The pan axis must also be permitted, not just the container sized. */
+    [data-session-surface] [role="log"] > *,
+    [data-dock-height-region],
+    [data-dock-scroll-area],
+    [data-dock-viewport] { touch-action: pan-y !important; }
+  }
+
 }

@@ -107,6 +107,12 @@ async function transcriptState(page) {
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 200)));
 
+	if (process.env.OLD_DVH === "1") {
+		// Simulate an engine without dvh: `h-dvh` resolves to auto, so the
+		// session surface grows to full content height and no scroll box exists.
+		await page.addStyleTag({ content: "[data-session-surface], .h-dvh { height: auto !important; }" });
+		await page.waitForTimeout(200);
+	}
 	if (INJECT) {
 		// The APK injects these; they are the one layer the plain build lacks.
 		await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
@@ -136,6 +142,10 @@ async function transcriptState(page) {
 	/* ── 2. quiz dock must not bury the transcript ──────────────────── */
 	await page.goto(base + "/chat/chat_scrolltest_quiz", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
+	if (process.env.OLD_DVH === "1") {
+		await page.addStyleTag({ content: "[data-session-surface], .h-dvh { height: auto !important; }" });
+		await page.waitForTimeout(200);
+	}
 	if (INJECT) {
 		await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
 		await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });

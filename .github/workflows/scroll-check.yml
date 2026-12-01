@@ -71,6 +71,16 @@ jobs:
         env:
           STANDALONE: app/.next/standalone
 
+      # Emulates a WebView without dvh support (Android 10 when WebView was
+      # never updated). The injection must restore a real scroll box.
+      - name: Touch-scroll checks — old WebView (no dvh) + APK injection
+        run: |
+          OLD_DVH=1 INJECT=1 PORT=3997 \
+            MOBILE_CSS="$PWD/fixtures/mobile.css" MOBILE_JS="$PWD/fixtures/mobile.js" \
+            node pack/scripts/scroll-check.mjs
+        env:
+          STANDALONE: app/.next/standalone
+
       - name: Touch-scroll checks — with APK injection
         run: |
           INJECT=1 PORT=3998 \
