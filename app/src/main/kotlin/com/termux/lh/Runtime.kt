@@ -130,9 +130,11 @@ class NodeProcess(private val ctx: Context) {
 			put("NEXT_TELEMETRY_DISABLED", "1")
 			put("NODE_OPTIONS", "--max-old-space-size=768 --require " + File(rt, "runtime-tls.js").absolutePath)
 			put("PATH", File(rt, "bin").absolutePath + ":/system/bin")
-			// runtime-tls.js builds cacert.pem from Android's system CA store
-			// (/system/etc/security/cacerts) on first boot and sets these itself.
-			remove("OPENSSL_CONF"); remove("SSL_CERT_FILE")
+			// The binary's compiled-in OPENSSLDIR is Termux's private dir (unreadable
+			// here), so OpenSSL must be pointed at our own config. runtime-tls.js
+			// still rebuilds the CA bundle from Android's system store on first boot.
+			put("OPENSSL_CONF", File(rt, "etc/openssl.cnf").absolutePath)
+			put("SSL_CERT_FILE", File(rt, "etc/cert.pem").absolutePath)
 		}
 		val p = pb.start()
 		proc = p

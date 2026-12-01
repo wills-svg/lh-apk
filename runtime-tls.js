@@ -22,7 +22,7 @@ try {
       fs.writeFileSync(out, pem + "\n");
       process.env.SSL_CERT_FILE = out;
       process.env.NODE_EXTRA_CA_CERTS = out;
-      process.env.OPENSSL_CONF = path.join(path.dirname(__dirname), "etc", "openssl.cnf");
+      process.env.OPENSSL_CONF = path.join(__dirname, "etc", "openssl.cnf");
     }
   }
 } catch { /* best effort */ }
