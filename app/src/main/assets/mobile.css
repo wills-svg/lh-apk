@@ -1,0 +1,23 @@
+/* LearnHarness phone overrides (injected by the Android WebView).
+   Everything lives inside the media query: desktop is untouched. */
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+
+  /* ── Sidebar → overlay drawer ─────────────────────────────────────
+     The app's own Open/Close sidebar buttons keep driving it: closed means
+     the <aside> collapses to width 0, open means we float it above main. */
+  aside.sidebar-motion {
+    position: fixed !important; inset: 0 auto 0 0; z-index: 60;
+    max-width: 86vw;
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,0);
+    transition: box-shadow .2s ease, width .2s ease !important;
+  }
+  html.lh-drawer-open aside.sidebar-motion { box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }
+  /* main always gets the full width */
+  aside.sidebar-motion + main { width: 100vw; flex: 1 0 100vw; }
+
+  /* Bigger touch targets in the drawer */
+  aside.sidebar-motion button { min-height: 40px; }
+  aside.sidebar-motion .lh-overlay-scroll a,
+  aside.sidebar-motion .lh-overlay-scroll [role="button"] { min-height: 44px; }
+}

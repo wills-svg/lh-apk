@@ -1,73 +1,339 @@
 package com.termux.lh
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.DownloadManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.*
+import android.widget.*
+import org.json.JSONObject
+import java.io.File
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
+	private val BG = Color.parseColor("#141414")
+	private val FG = Color.parseColor("#E6E6E6")
+	private val MUTED = Color.parseColor("#8D8D8D")
+	private val BORDER = Color.parseColor("#434343")
+
+	private lateinit var root: FrameLayout
+	private lateinit var boot: LinearLayout
+	private lateinit var status: TextView
+	private lateinit var bar: View
+	private lateinit var barTrack: FrameLayout
+	private lateinit var errorBox: LinearLayout
+	private lateinit var logView: TextView
+	private var web: WebView? = null
+	private var loadedPort = 0
+	private var revealed = false
+
+	private var fileCallback: ValueCallback<Array<Uri>>? = null
+	private var pendingPermission: PermissionRequest? = null
+	private val injectCss by lazy { assets.open("mobile.css").bufferedReader().use { it.readText() } }
+	private val injectJs by lazy { assets.open("mobile.js").bufferedReader().use { it.readText() } }
+
+	private val spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+	private var spin = 0
+	private val tick = object : Runnable {
+		override fun run() { spin = (spin + 1) % spinner.length; render(); root.postDelayed(this, 80) }
+	}
+	private val listener: () -> Unit = { render() }
+
+	private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
+	private fun dpi(v: Int) = dp(v.toFloat()).toInt()
+
 	override fun onCreate(savedInstanceState: Bundle?) {
-		val bg = Palette().bg.toArgb()
-		enableEdgeToEdge(
-			statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-			navigationBarStyle = SystemBarStyle.dark(bg),
-		)
 		super.onCreate(savedInstanceState)
-		setContent { LhTheme { App() } }
+		window.statusBarColor = BG
+		window.navigationBarColor = BG
+		root = FrameLayout(this).apply { setBackgroundColor(BG); fitsSystemWindows = true }
+		buildBoot()
+		setContentView(root)
+		startServer(retry = false)
 	}
-}
 
-@Composable
-fun App() {
-	val ctx = LocalContext.current
-	val scope = rememberCoroutineScope()
-	val app = remember { AppState(ctx.applicationContext, scope) }
-	val p = LocalPalette.current
+	override fun onStart() { super.onStart(); Server.observe(listener); root.post(tick) }
+	override fun onStop() { Server.unobserve(listener); root.removeCallbacks(tick); super.onStop() }
 
-	LaunchedEffect(Unit) { app.refreshAll() }
-	LaunchedEffect(app.message) {
-		app.message?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show(); app.message = null }
+	private fun startServer(retry: Boolean) {
+		val i = Intent(this, ServerService::class.java)
+		if (retry) i.action = ServerService.ACTION_RETRY
+		if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
 	}
-	BackHandler(enabled = app.screen != Screen.Chats) { app.back() }
 
-	CompositionLocalProvider(LocalApp provides app) {
-	Box(Modifier.fillMaxSize().background(p.bg)) {
-		AnimatedContent(
-			targetState = app.screen,
-			transitionSpec = {
-				val depth = { x: Screen -> when (x) { Screen.Chats -> 0; Screen.Chat, Screen.Settings -> 1; is Screen.EditProvider -> 2 } }
-				val forward = depth(targetState) >= depth(initialState)
-				val dir = if (forward) 1 else -1
-				(slideInHorizontally(tween(220)) { it / 5 * dir } + fadeIn(tween(180))) togetherWith
-					(slideOutHorizontally(tween(220)) { -it / 5 * dir } + fadeOut(tween(140)))
-			},
-			contentKey = { if (it is Screen.EditProvider) "edit:${it.id}" else it::class.simpleName },
-			label = "nav",
-		) { s ->
-			when (s) {
-				Screen.Chats -> ChatsScreen(app)
-				Screen.Chat -> app.session?.let { ChatScreen(app, it) }
-				Screen.Settings -> SettingsScreen(app)
-				is Screen.EditProvider -> EditProviderScreen(app, s.id)
+	// ── boot screen ─────────────────────────────────────────────────────
+
+	private fun mono(size: Float, color: Int) = TextView(this).apply {
+		typeface = Typeface.MONOSPACE; setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+		letterSpacing = 0.12f; isAllCaps = true
+	}
+
+	private fun outlineButton(label: String, onClick: () -> Unit) = mono(12f, FG).apply {
+		text = label; gravity = Gravity.CENTER
+		setPadding(dpi(16), dpi(10), dpi(16), dpi(10))
+		background = GradientDrawable().apply { setStroke(dpi(1), BORDER); cornerRadius = dp(6f) }
+		isClickable = true; setOnClickListener { onClick() }
+	}
+
+	private fun buildBoot() {
+		boot = LinearLayout(this).apply {
+			orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+			setPadding(dpi(32), dpi(32), dpi(32), dpi(32))
+		}
+		boot.addView(ImageView(this).apply { setImageResource(R.drawable.lh_mark) }, LinearLayout.LayoutParams(dpi(64), dpi(64)))
+		boot.addView(TextView(this).apply {
+			text = "LearnHarness"; typeface = Typeface.SERIF; setTextColor(FG)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); gravity = Gravity.CENTER
+		}, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(20) })
+		status = mono(11f, MUTED).apply { gravity = Gravity.CENTER }
+		boot.addView(status, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dpi(14) })
+		barTrack = FrameLayout(this).apply { setBackgroundColor(BORDER) }
+		bar = View(this).apply { setBackgroundColor(FG) }
+		barTrack.addView(bar, FrameLayout.LayoutParams(0, -1))
+		boot.addView(barTrack, LinearLayout.LayoutParams(dpi(160), dpi(1)).apply { topMargin = dpi(16) })
+
+		errorBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+		logView = TextView(this).apply {
+			typeface = Typeface.MONOSPACE; setTextColor(MUTED); setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+			setPadding(dpi(12), dpi(10), dpi(12), dpi(10))
+			background = GradientDrawable().apply { setStroke(dpi(1), BORDER); cornerRadius = dp(6f) }
+			setTextIsSelectable(true)
+		}
+		errorBox.addView(ScrollView(this).apply { addView(logView) }, LinearLayout.LayoutParams(-1, dpi(220)).apply { topMargin = dpi(20) })
+		val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+		row.addView(outlineButton("Retry") { startServer(retry = true) })
+		row.addView(View(this), LinearLayout.LayoutParams(dpi(10), 1))
+		row.addView(outlineButton("Copy log") {
+			(getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LearnHarness log", Server.logTail(200)))
+			Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show()
+		})
+		errorBox.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(14) })
+		boot.addView(errorBox, LinearLayout.LayoutParams(-1, -2))
+		root.addView(boot, FrameLayout.LayoutParams(-1, -1))
+	}
+
+	private fun render() {
+		val s = spinner[spin]
+		when (Server.phase) {
+			Server.Phase.IDLE -> setBoot("$s  Preparing", null)
+			Server.Phase.UNPACKING -> setBoot("$s  Unpacking ${(Server.progress * 100).toInt()}%", Server.progress)
+			Server.Phase.STARTING -> setBoot("$s  Starting server", null)
+			Server.Phase.READY -> { setBoot("$s  Opening", 1f); ensureWeb() }
+			Server.Phase.FAILED -> {
+				status.text = Server.error ?: "Failed"; status.setTextColor(FG)
+				barTrack.visibility = View.GONE
+				errorBox.visibility = View.VISIBLE
+				logView.text = Server.logTail(60).ifBlank { "(no output)" }
+				showBoot()
+			}
+			Server.Phase.STOPPED -> if (!isFinishing) finishAndRemoveTask()
+		}
+	}
+
+	private fun setBoot(text: String, prog: Float?) {
+		if (revealed && Server.phase == Server.Phase.READY) return
+		status.text = text; status.setTextColor(MUTED)
+		errorBox.visibility = View.GONE; barTrack.visibility = View.VISIBLE
+		val w = dpi(160)
+		val lp = bar.layoutParams as FrameLayout.LayoutParams
+		if (prog != null) { lp.width = (w * prog).toInt(); lp.leftMargin = 0 }
+		else { lp.width = w / 4; lp.leftMargin = ((spin / spinner.length.toFloat()) * (w - w / 4)).toInt() }
+		bar.layoutParams = lp
+		if (Server.phase != Server.Phase.READY) showBoot()
+	}
+
+	private fun showBoot() {
+		if (boot.visibility != View.VISIBLE || boot.alpha < 1f) { boot.animate().cancel(); boot.alpha = 1f; boot.visibility = View.VISIBLE }
+		if (Server.phase != Server.Phase.READY) revealed = false
+	}
+
+	private fun reveal() {
+		if (revealed) return
+		revealed = true
+		web?.visibility = View.VISIBLE
+		boot.animate().alpha(0f).setDuration(220).withEndAction { boot.visibility = View.GONE }.start()
+	}
+
+	// ── WebView ─────────────────────────────────────────────────────────
+
+	@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+	private fun ensureWeb() {
+		val port = Server.port
+		val w = web ?: WebView(this).also { v ->
+			web = v
+			WebView.setWebContentsDebuggingEnabled(true)
+			v.setBackgroundColor(BG)
+			v.overScrollMode = View.OVER_SCROLL_NEVER
+			v.visibility = View.INVISIBLE
+			v.settings.apply {
+				javaScriptEnabled = true; domStorageEnabled = true; databaseEnabled = true
+				mediaPlaybackRequiresUserGesture = false; textZoom = 100
+				setSupportZoom(false); builtInZoomControls = false; displayZoomControls = false
+				allowFileAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+				cacheMode = WebSettings.LOAD_DEFAULT
+			}
+			v.addJavascriptInterface(Bridge(), "LHAndroid")
+			v.webViewClient = Client()
+			v.webChromeClient = Chrome()
+			v.setDownloadListener { url, _, disposition, mime, _ -> download(url, disposition, mime) }
+			root.addView(v, 0, FrameLayout.LayoutParams(-1, -1))
+		}
+		if (loadedPort != port) { loadedPort = port; w.loadUrl("http://127.0.0.1:$port/") }
+	}
+
+	private fun inject(v: WebView) {
+		val css = JSONObject.quote(injectCss)
+		v.evaluateJavascript("(function(c){var s=document.getElementById('lh-mobile');if(!s){s=document.createElement('style');s.id='lh-mobile';(document.head||document.documentElement).appendChild(s);}if(s.textContent!==c)s.textContent=c;})($css);", null)
+		v.evaluateJavascript(injectJs, null)
+	}
+
+	private inner class Client : WebViewClient() {
+		override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+			val u = request.url
+			if (u.host == "127.0.0.1" || u.host == "localhost") return false
+			if (u.scheme == "http" || u.scheme == "https" || u.scheme == "mailto") {
+				try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
+			}
+			return true
+		}
+		override fun onPageCommitVisible(view: WebView, url: String?) { inject(view) }
+		override fun onPageFinished(view: WebView, url: String?) {
+			inject(view)
+			view.postDelayed({ reveal() }, 120)
+		}
+		override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
+			root.removeView(view); view.destroy(); web = null; loadedPort = 0; revealed = false
+			render()
+			return true
+		}
+	}
+
+	private inner class Chrome : WebChromeClient() {
+		override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+			fileCallback?.onReceiveValue(null)
+			fileCallback = cb
+			val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+				addCategory(Intent.CATEGORY_OPENABLE)
+				val types = params.acceptTypes.filter { it.isNotBlank() }.flatMap { it.split(',') }.map { it.trim() }
+					.map { if (it.startsWith(".")) MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.substring(1)) ?: "*/*" else it }
+				type = if (types.size == 1) types[0] else "*/*"
+				if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+				putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+			}
+			return try { startActivityForResult(i, REQ_FILE); true } catch (_: Exception) { fileCallback = null; false }
+		}
+
+		override fun onPermissionRequest(request: PermissionRequest) {
+			runOnUiThread {
+				if (PermissionRequest.RESOURCE_AUDIO_CAPTURE !in request.resources) { request.deny(); return@runOnUiThread }
+				if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+					request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+				} else {
+					pendingPermission?.deny(); pendingPermission = request
+					requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+				}
 			}
 		}
 	}
+
+	@Deprecated("platform API")
+	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+		if (requestCode == REQ_FILE) {
+			val uris: Array<Uri>? = if (resultCode != RESULT_OK || data == null) null else {
+				val clip = data.clipData
+				if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
+			}
+			fileCallback?.onReceiveValue(uris); fileCallback = null
+			return
+		}
+		super.onActivityResult(requestCode, resultCode, data)
+	}
+
+	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+		if (requestCode == REQ_MIC) {
+			val ok = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+			pendingPermission?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
+			pendingPermission = null
+		}
+	}
+
+	// ── downloads (exports, artifacts) ──────────────────────────────────
+
+	private fun download(url: String, disposition: String?, mime: String?) {
+		val name = URLUtil.guessFileName(url, disposition, mime)
+		if (url.startsWith("blob:") || url.startsWith("data:")) {
+			val js = "(async function(){try{const r=await fetch(${JSONObject.quote(url)});const b=await r.blob();" +
+				"const fr=new FileReader();fr.onload=function(){LHAndroid.save(fr.result.split(',')[1]," +
+				"${JSONObject.quote(name)},b.type||${JSONObject.quote(mime ?: "application/octet-stream")});};fr.readAsDataURL(b);}" +
+				"catch(e){LHAndroid.fail(String(e));}})();"
+			web?.evaluateJavascript(js, null)
+			return
+		}
+		try {
+			val req = DownloadManager.Request(Uri.parse(url))
+				.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+				.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+			(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+			Toast.makeText(this, "Downloading $name", Toast.LENGTH_SHORT).show()
+		} catch (e: Exception) { Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_LONG).show() }
+	}
+
+	inner class Bridge {
+		@JavascriptInterface fun save(b64: String, name: String, mime: String) {
+			try {
+				val bytes = Base64.decode(b64, Base64.DEFAULT)
+				if (Build.VERSION.SDK_INT >= 29) {
+					val cv = ContentValues().apply {
+						put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
+						put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+					}
+					val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw IllegalStateException("no uri")
+					contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+				} else {
+					if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+						runOnUiThread { requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_STORAGE) }
+						throw IllegalStateException("storage permission needed — try again")
+					}
+					val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
+					File(dir, name).writeBytes(bytes)
+				}
+				runOnUiThread { Toast.makeText(this@MainActivity, "Saved to Downloads/$name", Toast.LENGTH_SHORT).show() }
+			} catch (e: Exception) { fail(e.message ?: "save failed") }
+		}
+		@JavascriptInterface fun fail(msg: String) {
+			runOnUiThread { Toast.makeText(this@MainActivity, "Download failed: $msg", Toast.LENGTH_LONG).show() }
+		}
+	}
+
+	@Deprecated("platform API")
+	override fun onBackPressed() {
+		val w = web
+		if (w != null && revealed && w.canGoBack()) w.goBack() else moveTaskToBack(true)
+	}
+
+	override fun onResume() { super.onResume(); web?.onResume() }
+	override fun onPause() { web?.onPause(); super.onPause() }
+
+	companion object {
+		const val REQ_FILE = 41
+		const val REQ_MIC = 42
+		const val REQ_STORAGE = 43
 	}
 }

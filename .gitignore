@@ -1,0 +1,4 @@
+app/src/main/assets/runtime.zip
+app/src/main/assets/runtime.version
+signing/*.p12
+signing/*.jks

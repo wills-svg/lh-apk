@@ -9,6 +9,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # The bundled Node runtime + LearnHarness server is far too big for git.
+      # It lives as a release asset on the `runtime` tag and is baked into the APK.
+      - name: Fetch bundled runtime
+        run: |
+          curl -fsSL -o app/src/main/assets/runtime.version \
+            https://github.com/${{ github.repository }}/releases/download/runtime/runtime.version
+          curl -fsSL -o app/src/main/assets/runtime.zip \
+            https://github.com/${{ github.repository }}/releases/download/runtime/runtime.zip
+          ls -l app/src/main/assets/runtime.zip
+          unzip -l app/src/main/assets/runtime.zip | head -20
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
