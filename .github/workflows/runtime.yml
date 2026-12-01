@@ -21,6 +21,10 @@ on:
         description: Upstream learnharness repository
         required: true
         default: "https://github.com/amosblomqvist/learnharness.git"
+      base:
+        description: Upstream commit the source overlay was authored against
+        required: true
+        default: "069a6a11fb99e6d1388fba0e6680bbc8cf7921ce"
 
 permissions:
   contents: write
@@ -36,10 +40,17 @@ jobs:
         with:
           path: pack
 
-      - name: Checkout upstream LearnHarness
+      # PINNED. The overlay's files were written against this commit; building
+      # a newer upstream would mix file versions (upstream 1.7.0's package.json
+      # against this tree's pi-ai 1.5.2) and fail resolution. Bump `base` only
+      # together with a refreshed overlay.
+      - name: Checkout upstream LearnHarness (pinned)
         run: |
-          git clone --depth 1 "${{ inputs.upstream }}" app
-          echo "upstream: $(git -C app rev-parse --short HEAD)"
+          git init -q app && cd app
+          git remote add origin "${{ inputs.upstream }}"
+          git fetch -q --depth 1 origin "${{ inputs.base }}"
+          git checkout -q FETCH_HEAD
+          echo "upstream pinned: $(git rev-parse --short HEAD)"
 
       - name: Apply this device's source overlay
         run: |
@@ -49,7 +60,6 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies
         working-directory: app
