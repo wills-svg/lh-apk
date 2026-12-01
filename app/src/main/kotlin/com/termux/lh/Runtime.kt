@@ -66,6 +66,15 @@ object Installer {
 	/** Extract into runtime.tmp, then swap atomically. Data (chats, keys) lives elsewhere. */
 	fun install(ctx: Context, onProgress: (Float) -> Unit) {
 		val want = bundledVersion(ctx)
+		// Preserve credentials from older builds before replacing runtime/.
+		val auth = File(ctx.filesDir, "data/auth.json")
+		val oldAuth = File(root(ctx), "app/auth.json")
+		if (!auth.exists() && oldAuth.isFile) {
+			auth.parentFile?.mkdirs()
+			oldAuth.copyTo(auth)
+			auth.setReadable(false, false); auth.setReadable(true, true)
+			auth.setWritable(false, false); auth.setWritable(true, true)
+		}
 		val tmp = File(ctx.filesDir, "runtime.tmp")
 		tmp.deleteRecursively(); tmp.mkdirs()
 		val canonTmp = tmp.canonicalPath + File.separator
@@ -124,17 +133,21 @@ class NodeProcess(private val ctx: Context) {
 			put("HOME", home.absolutePath)
 			put("TMPDIR", ctx.cacheDir.absolutePath)
 			put("LH_DATA_DIR", data.absolutePath)
+			put("LH_AUTH_FILE", File(data, "auth.json").absolutePath)
+			// The bundle bakes the build-time repo path; assets (core-plugins,
+			// prompts) live inside the unpacked app dir instead.
+			put("LH_ROOT", File(rt, "app").absolutePath)
 			put("PORT", port.toString())
 			put("HOSTNAME", "127.0.0.1")
 			put("NODE_ENV", "production")
 			put("NEXT_TELEMETRY_DISABLED", "1")
-			put("NODE_OPTIONS", "--max-old-space-size=768 --require " + File(rt, "runtime-tls.js").absolutePath)
+			put("NODE_OPTIONS", "--max-old-space-size=768")
 			put("PATH", File(rt, "bin").absolutePath + ":/system/bin")
-			// The binary's compiled-in OPENSSLDIR is Termux's private dir (unreadable
-			// here), so OpenSSL must be pointed at our own config. runtime-tls.js
-			// still rebuilds the CA bundle from Android's system store on first boot.
+			// TLS configuration must exist BEFORE Node initializes OpenSSL.
+			// A JS preload is too late for OPENSSL_CONF / NODE_EXTRA_CA_CERTS.
 			put("OPENSSL_CONF", File(rt, "etc/openssl.cnf").absolutePath)
 			put("SSL_CERT_FILE", File(rt, "etc/cert.pem").absolutePath)
+			put("NODE_EXTRA_CA_CERTS", File(rt, "etc/cert.pem").absolutePath)
 		}
 		val p = pb.start()
 		proc = p
@@ -156,11 +169,21 @@ class NodeProcess(private val ctx: Context) {
 		while (System.currentTimeMillis() < deadline && !stopping) {
 			if (!p.isAliveCompat()) return false
 			try {
-				val c = URL("http://127.0.0.1:$port/api/settings").openConnection() as HttpURLConnection
-				c.connectTimeout = 1500; c.readTimeout = 5000
-				val ok = c.responseCode == 200
-				c.disconnect()
-				if (ok) return true
+				// Warm the actual setup dependencies before revealing the WebView.
+				// Settings alone can succeed while models/plugins still fail.
+				var ready = true
+				for (route in arrayOf("settings", "models", "plugins")) {
+					val c = URL("http://127.0.0.1:$port/api/$route").openConnection() as HttpURLConnection
+					c.connectTimeout = 1500; c.readTimeout = 10000
+					try {
+						if (c.responseCode != 200) { ready = false; break }
+						c.inputStream.use { input ->
+							val buffer = ByteArray(8192)
+							while (input.read(buffer) >= 0) { /* drain response */ }
+						}
+					} finally { c.disconnect() }
+				}
+				if (ready) return true
 			} catch (_: Exception) {}
 			Thread.sleep(400)
 		}

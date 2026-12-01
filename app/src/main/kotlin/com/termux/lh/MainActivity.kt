@@ -178,7 +178,7 @@ class MainActivity : Activity() {
 		val port = Server.port
 		val w = web ?: WebView(this).also { v ->
 			web = v
-			WebView.setWebContentsDebuggingEnabled(true)
+			WebView.setWebContentsDebuggingEnabled(false)
 			v.setBackgroundColor(BG)
 			v.overScrollMode = View.OVER_SCROLL_NEVER
 			v.visibility = View.INVISIBLE
@@ -207,7 +207,7 @@ class MainActivity : Activity() {
 	private inner class Client : WebViewClient() {
 		override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
 			val u = request.url
-			if (u.host == "127.0.0.1" || u.host == "localhost") return false
+			if (u.scheme == "http" && u.host == "127.0.0.1" && u.port == Server.port) return false
 			if (u.scheme == "http" || u.scheme == "https" || u.scheme == "mailto") {
 				try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
 			}
@@ -298,10 +298,11 @@ class MainActivity : Activity() {
 	inner class Bridge {
 		@JavascriptInterface fun save(b64: String, name: String, mime: String) {
 			try {
+				val safeName = File(name).name.take(180).ifBlank { "download" }
 				val bytes = Base64.decode(b64, Base64.DEFAULT)
 				if (Build.VERSION.SDK_INT >= 29) {
 					val cv = ContentValues().apply {
-						put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
+						put(MediaStore.MediaColumns.DISPLAY_NAME, safeName); put(MediaStore.MediaColumns.MIME_TYPE, mime)
 						put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
 					}
 					val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw IllegalStateException("no uri")
@@ -312,7 +313,7 @@ class MainActivity : Activity() {
 						throw IllegalStateException("storage permission needed — try again")
 					}
 					val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
-					File(dir, name).writeBytes(bytes)
+					File(dir, safeName).writeBytes(bytes)
 				}
 				runOnUiThread { Toast.makeText(this@MainActivity, "Saved to Downloads/$name", Toast.LENGTH_SHORT).show() }
 			} catch (e: Exception) { fail(e.message ?: "save failed") }

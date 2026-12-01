@@ -14,12 +14,16 @@ jobs:
       # It lives as a release asset on the `runtime` tag and is baked into the APK.
       - name: Fetch bundled runtime
         run: |
-          curl -fsSL -o app/src/main/assets/runtime.version \
-            https://github.com/${{ github.repository }}/releases/download/runtime/runtime.version
-          curl -fsSL -o app/src/main/assets/runtime.zip \
-            https://github.com/${{ github.repository }}/releases/download/runtime/runtime.zip
-          ls -l app/src/main/assets/runtime.zip
-          unzip -l app/src/main/assets/runtime.zip | head -20
+          cd app/src/main/assets
+          curl -fsSL --retry 3 -O \
+            https://github.com/${{ github.repository }}/releases/download/runtime/runtime-3.3.zip
+          curl -fsSL --retry 3 -O \
+            https://github.com/${{ github.repository }}/releases/download/runtime/runtime-3.3.sha256
+          sha256sum -c runtime-3.3.sha256
+          mv runtime-3.3.zip runtime.zip
+          rm runtime-3.3.sha256
+          printf '3.3\n' > runtime.version
+          unzip -tq runtime.zip
 
       # Stable signing key so updates install over the previous version.
       - name: Restore signing key

@@ -12,11 +12,41 @@
     function isOpen() { var a = aside(); return !!a && a.getBoundingClientRect().width > 40; }
     function closeBtn() { return document.querySelector('button[aria-label="Close sidebar"]'); }
     function close() { var b = closeBtn(); if (b && isOpen()) b.click(); }
-    function sync() { document.documentElement.classList.toggle('lh-drawer-open', mq.matches && isOpen()); }
+    // The drawer animates width 0 → 288px over 200ms. A MutationObserver fires
+    // at the START of that transition (width still 0), so a single sync() reads
+    // the wrong state and the scrim ends up inverted. Sample until the width
+    // stops changing, then settle.
+    var sampling = 0, lastW = -1, stable = 0;
+    function apply() {
+      var a = aside();
+      var w = a ? Math.round(a.getBoundingClientRect().width) : 0;
+      document.documentElement.classList.toggle('lh-drawer-open', mq.matches && w > 40);
+      if (w === lastW) { stable++; } else { stable = 0; lastW = w; }
+      if (stable < 3) {
+        if (sampling) cancelAnimationFrame(sampling);
+        sampling = requestAnimationFrame(apply);
+      } else { sampling = 0; }
+    }
+    function sync() {
+      lastW = -1; stable = 0;
+      if (!sampling) sampling = requestAnimationFrame(apply);
+    }
 
     // Every full page load on a phone starts with the drawer closed so the
     // lesson is visible (the app persists "open" from desktop-style use).
-    if (mq.matches) { close(); setTimeout(close, 300); setTimeout(close, 1200); }
+    // These retries exist only to beat the app's own restore-on-mount; the
+    // moment the user touches the screen they must stop, or a tap on Open
+    // within the first second gets undone by a queued close().
+    var touched = false;
+    function markTouched() { touched = true; }
+    ['pointerdown', 'touchstart', 'keydown', 'click'].forEach(function (t) {
+      document.addEventListener(t, markTouched, { capture: true, passive: true, once: true });
+    });
+    if (mq.matches) {
+      close();
+      setTimeout(function () { if (!touched) close(); }, 300);
+      setTimeout(function () { if (!touched) close(); }, 1200);
+    }
 
     // Tap outside the drawer closes it; picking a session/link inside closes it.
     document.addEventListener('click', function (e) {
