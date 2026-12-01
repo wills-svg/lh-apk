@@ -214,6 +214,22 @@ async function transcriptState(page) {
 			return { top, bottom, usable: bottom - top };
 		}, TRANSCRIPT);
 		log("drag strip:", JSON.stringify(box));
+		const chain = await page.evaluate(({ x, y }) => {
+			const out = [];
+			let el = document.elementFromPoint(x, y);
+			for (let i = 0; el && i < 8; i++, el = el.parentElement) {
+				const cs = getComputedStyle(el);
+				const r = el.getBoundingClientRect();
+				out.push({ tag: el.tagName.toLowerCase(),
+					testid: el.getAttribute("data-testid"),
+					slot: el.getAttribute("data-slot"),
+					cls: (typeof el.className === "string" ? el.className : "").split(/\s+/).slice(0, 4).join("."),
+					pe: cs.pointerEvents, overflowY: cs.overflowY, touchAction: cs.touchAction,
+					top: Math.round(r.top), bottom: Math.round(r.bottom) });
+			}
+			return out;
+		}, { x: 180, y: Math.round(box.top + box.usable * 0.75) });
+		for (const c of chain) log("   hit:", JSON.stringify(c));
 		const startY = Math.round(box.top + box.usable * 0.75);
 		const endY = Math.round(Math.max(box.top + 8, startY - 140));
 		await drag(cdp, { x: 180, y: startY }, { x: 180, y: endY });
