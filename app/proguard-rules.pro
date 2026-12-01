@@ -1,0 +1,2 @@
+-dontwarn org.jetbrains.annotations.**
+-assumenosideeffects class android.util.Log { *; }
