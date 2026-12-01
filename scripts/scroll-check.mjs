@@ -149,10 +149,26 @@ async function transcriptState(page) {
 			asideWidth: aside ? Math.round(aside.getBoundingClientRect().width) : 0 };
 	});
 	log("drawer:", JSON.stringify(drawer));
-	if (INJECT) check("injection starts with the drawer closed", drawer.asideWidth <= 40, `aside width ${drawer.asideWidth}px`);
+	if (INJECT && drawer.asideWidth > 40) {
+		// The injection closes the drawer asynchronously (300/1200/2500ms
+		// retries + a reopen guard). Wait for its own settle before judging.
+		await page.waitForFunction(() => {
+			const a = document.querySelector('aside.sidebar-motion');
+			return !a || a.getBoundingClientRect().width <= 40;
+		}, null, { timeout: 6000 }).catch(() => {});
+	}
+	const drawerNow = await page.evaluate(() => {
+		const a = document.querySelector('aside.sidebar-motion');
+		return a ? Math.round(a.getBoundingClientRect().width) : 0;
+	});
+	log("drawer after settle:", JSON.stringify(drawerNow));
+	if (INJECT) check("injection starts with the drawer closed", drawerNow <= 40, `aside width ${drawerNow}px`);
 	if (drawer.hasClose && drawer.asideWidth > 40) {
 		await page.click('button[aria-label="Close sidebar"]');
-		await page.waitForTimeout(600);
+		await page.waitForFunction(() => {
+			const a = document.querySelector('aside.sidebar-motion');
+			return !a || a.getBoundingClientRect().width <= 40;
+		}, null, { timeout: 5000 }).catch(() => {});
 		log("drawer closed for the rest of the run");
 	}
 
