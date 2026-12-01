@@ -59,12 +59,12 @@ class AppState(private val ctx: Context, val scope: CoroutineScope) {
 		return usableModels.firstOrNull()?.let { ModelRef(it.provider, it.id) }
 	}
 
-	fun setDefault(ref: ModelRef) {
+	fun updateDefault(ref: ModelRef) {
 		defaultModel = ref
 		store.prefs.edit().putString("defaultModel", ref.json().toString()).apply()
 	}
-	fun setEffort(e: String) { effort = e; store.prefs.edit().putString("effort", e).apply() }
-	fun setTutor(on: Boolean) { tutorMode = on; store.prefs.edit().putBoolean("tutor", on).apply() }
+	fun updateEffort(e: String) { effort = e; store.prefs.edit().putString("effort", e).apply() }
+	fun updateTutor(on: Boolean) { tutorMode = on; store.prefs.edit().putBoolean("tutor", on).apply() }
 
 	private fun commitProviders(list: List<Provider>) { providers = list; store.saveProviders(list) }
 
@@ -219,8 +219,8 @@ class ChatSession(private val app: AppState, existing: String?) {
 			last?.text?.replace('\n', ' ')?.take(120).orEmpty()))
 	}
 
-	fun choose(ref: ModelRef) { model = ref; app.setDefault(ref); save() }
-	fun chooseEffort(e: String) { effort = e; app.setEffort(e); save() }
+	fun choose(ref: ModelRef) { model = ref; app.updateDefault(ref); save() }
+	fun chooseEffort(e: String) { effort = e; app.updateEffort(e); save() }
 	fun toggleTutor() { tutor = !tutor; save() }
 
 	fun send(text: String) {

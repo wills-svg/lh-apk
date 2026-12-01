@@ -136,13 +136,13 @@ fun SettingsScreen(app: AppState) {
 					leading = { Dot(providerColor(d?.provider ?: ""), 10.dp) }, onClick = { defaultPicker = true })
 				Divider()
 				RowItem("Tutor mode", "Teach for understanding (LearnHarness prompt) instead of plain answers",
-					trailing = { Switch(app.tutorMode, { app.setTutor(it) }) })
+					trailing = { Switch(app.tutorMode, { app.updateTutor(it) }) })
 				Divider()
 				Column(Modifier.padding(16.dp)) {
 					Text("Default reasoning", color = p.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
 					Spacer(Modifier.height(10.dp))
 					Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-						EFFORTS.forEach { e -> Pill(e.replaceFirstChar { it.uppercase() }, p.accent, filled = app.effort == e, onClick = { app.setEffort(e) }) }
+						EFFORTS.forEach { e -> Pill(e.replaceFirstChar { it.uppercase() }, p.accent, filled = app.effort == e, onClick = { app.updateEffort(e) }) }
 					}
 				}
 			}
@@ -155,7 +155,7 @@ fun SettingsScreen(app: AppState) {
 		}
 	}
 
-	if (defaultPicker) ModelSheet(app, app.effectiveDefault(), null, { defaultPicker = false }, null) { app.setDefault(it); defaultPicker = false }
+	if (defaultPicker) ModelSheet(app, app.effectiveDefault(), null, { defaultPicker = false }, null) { app.updateDefault(it); defaultPicker = false }
 }
 
 @Composable
