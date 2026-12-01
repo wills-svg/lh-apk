@@ -13,15 +13,18 @@ jobs:
       # The bundled Node runtime + LearnHarness server is far too big for git.
       # It lives as a release asset on the `runtime` tag and is baked into the APK.
       - name: Fetch bundled runtime
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd app/src/main/assets
           version=3.4.0
-          url="https://github.com/${{ github.repository }}/releases/download/runtime/runtime-$version"
-          curl -fsSL --retry 3 -O "$url.zip"
-          curl -fsSL --retry 3 -O "$url.sha256"
-          sha256sum -c "runtime-$version.sha256"
+          # The authenticated release API, not the raw CDN path: runners got an
+          # immediate 404 from releases/download even while the asset was public.
+          gh release download runtime --repo "${{ github.repository }}" \
+            --pattern "runtime-$version.zip*" --dir . --clobber
+          sha256sum -c "runtime-$version.zip.sha256"
           mv "runtime-$version.zip" runtime.zip
-          rm "runtime-$version.sha256"
+          rm "runtime-$version.zip.sha256"
           test "$(unzip -p runtime.zip VERSION)" = "$version"
           printf '%s\n' "$version" > runtime.version
           unzip -tq runtime.zip
