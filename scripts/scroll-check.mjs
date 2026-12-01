@@ -68,6 +68,24 @@ async function settle(page, sample, ms = 5000) {
 	return last;
 }
 
+/** Apply the APK's injected layer to the CURRENT document.
+ *  Android injects on onPageCommitVisible/onPageFinished — i.e. AFTER
+ *  navigation. Injecting before goto only touches about:blank and is
+ *  discarded, which is why an earlier "injected" pass silently measured the
+ *  plain app. */
+async function applyInjection(page) {
+	if (process.env.OLD_DVH === "1") {
+		// Simulate an engine without dvh: `h-dvh` resolves to auto, so the
+		// session surface grows to full content height and no scroll box exists.
+		await page.addStyleTag({ content: "[data-session-surface], .h-dvh { height: auto !important; }" });
+		await page.waitForTimeout(200);
+	}
+	if (!INJECT) return;
+	await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
+	await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });
+	await page.waitForTimeout(500);
+}
+
 /** The transcript scroller: the innermost scrollable box inside role="log". */
 const TRANSCRIPT = `(() => {
   const log = document.querySelector('[data-session-surface] [role="log"]');
@@ -122,22 +140,11 @@ async function transcriptState(page) {
 	const errors = [];
 	page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 200)));
 
-	if (process.env.OLD_DVH === "1") {
-		// Simulate an engine without dvh: `h-dvh` resolves to auto, so the
-		// session surface grows to full content height and no scroll box exists.
-		await page.addStyleTag({ content: "[data-session-surface], .h-dvh { height: auto !important; }" });
-		await page.waitForTimeout(200);
-	}
-	if (INJECT) {
-		// The APK injects these; they are the one layer the plain build lacks.
-		await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
-		await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });
-		await page.waitForTimeout(400);
-	}
 
 	/* ── 1. chat transcript ─────────────────────────────────────────── */
 	await page.goto(base + "/chat/chat_scrolltest_0001", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
+	await applyInjection(page);
 	await page.waitForTimeout(1500);
 
 	// The drawer is checked FIRST, on the plain page: at 392px an open 288px
@@ -189,14 +196,7 @@ async function transcriptState(page) {
 	/* ── 2. quiz dock must not bury the transcript ──────────────────── */
 	await page.goto(base + "/chat/chat_scrolltest_quiz", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
-	if (process.env.OLD_DVH === "1") {
-		await page.addStyleTag({ content: "[data-session-surface], .h-dvh { height: auto !important; }" });
-		await page.waitForTimeout(200);
-	}
-	if (INJECT) {
-		await page.addStyleTag({ content: readFileSync(process.env.MOBILE_CSS, "utf8") });
-		await page.addScriptTag({ content: readFileSync(process.env.MOBILE_JS, "utf8") });
-	}
+	await applyInjection(page);
 	await page.waitForTimeout(1800);
 
 	const quiz = await settle(page, () => page.evaluate(() => {
