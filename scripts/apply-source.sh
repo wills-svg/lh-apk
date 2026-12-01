@@ -14,7 +14,7 @@ UPSTREAM=${UPSTREAM:-${1:-}}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 n=0
-cd "$HERE/source"
+cd "$HERE/../source"
 find . -type f | while read -r f; do
 	dest="$UPSTREAM/${f#./}"
 	mkdir -p "$(dirname "$dest")"
