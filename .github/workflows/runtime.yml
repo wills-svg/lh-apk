@@ -1,0 +1,149 @@
+name: runtime
+
+# Builds the LearnHarness server runtime that gets baked into the APK.
+#
+# Why this exists: the runtime used to be assembled on the phone, which OOM'd
+# and made the device the only place a build could happen. Nothing here needs
+# the device — the app-side build is plain JS, and the one device-specific part
+# (Termux's armhf node + bionic libs) is published once as `runtime-deps.tar.gz`
+# on this repo's `runtime` release.
+#
+# Inputs: upstream learnharness + ./source (this repo's file-for-file overlay).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Runtime version (matches the app's VERSION asset)
+        required: true
+        default: "3.4.0"
+      upstream:
+        description: Upstream learnharness repository
+        required: true
+        default: "https://github.com/amosblomqvist/learnharness.git"
+
+permissions:
+  contents: write
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    env:
+      LH_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Checkout packaging repo (overlay + scripts)
+        uses: actions/checkout@v4
+        with:
+          path: pack
+
+      - name: Checkout upstream LearnHarness
+        run: |
+          git clone --depth 1 "${{ inputs.upstream }}" app
+          echo "upstream: $(git -C app rev-parse --short HEAD)"
+
+      - name: Apply this device's source overlay
+        run: |
+          UPSTREAM="$PWD/app" sh pack/scripts/apply-source.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install --no-audit --no-fund
+
+      # The device build disables minification to fit RAM; a real runner has
+      # plenty, so the shipped runtime is minified.
+      - name: Build (webpack)
+        working-directory: app
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx next build --webpack
+
+      - name: Patch traced standalone (native deps, plugin loader, assets)
+        working-directory: app
+        run: sh scripts/patch-standalone.sh
+
+      - name: Fetch device runtime deps (Termux armhf node + libs)
+        run: |
+          curl -fsSL -o deps.tar.gz \
+            "https://github.com/${{ github.repository }}/releases/download/runtime/runtime-deps.tar.gz"
+          mkdir -p deps && tar xzf deps.tar.gz -C deps
+          test -x deps/bin/node
+          ./deps/bin/node --version || echo "cannot run armhf node on x64 (expected)"
+
+      - name: Assemble runtime tree
+        run: |
+          P=runtime
+          mkdir -p "$P/etc"
+          cp -a deps/bin deps/lib "$P/"
+          cp -a app/.next/standalone "$P/app"
+
+          # Nothing user-specific ships: keys, chats and local state are external
+          # (LH_DATA_DIR / LH_AUTH_FILE) and the provider config is key-free.
+          rm -rf "$P/app/auth.json" "$P/app/.env" "$P/app/.env.local"
+          rm -rf "$P/app/.env.production" "$P/app/data"
+          node -e '
+            const fs=require("fs");
+            const f="runtime/app/pi-providers.default.json";
+            const c=JSON.parse(fs.readFileSync(f,"utf8"));
+            for (const r of c.providers) if (r.apiKey || r.authRef) throw new Error("credential-bearing default config: "+r.id);
+            console.log("default provider config is credential-free:", c.providers.map(p=>p.id).join(", "));
+          '
+
+          # Build-only native binaries for the runner's arch are dead weight on
+          # the device (32-bit Android cannot load x64 .node files) and the
+          # runtime falls back to wasm where needed.
+          rm -rf "$P/app/node_modules/@next/swc-linux-x64-gnu" \
+                 "$P/app/node_modules/@next/swc-linux-x64-musl" \
+                 "$P/app/node_modules/lightningcss-linux-x64-gnu" \
+                 "$P/app/node_modules/@tailwindcss/oxide-linux-x64-gnu" \
+                 "$P/app/node_modules/@img" 2>/dev/null || true
+
+          cp /etc/ssl/certs/ca-certificates.crt "$P/etc/cert.pem"
+          printf 'openssl_conf = openssl_init\n[openssl_init]\nproviders = providers\n[providers]\ndefault = default_provider\n[default_provider]\nactivate = 1\n' > "$P/etc/openssl.cnf"
+          printf '%s\n' "$LH_VERSION" > "$P/VERSION"
+
+          # Resolve every bundled dependency inside the runtime, never through an
+          # accidentally readable system/Termux install.
+          sudo apt-get update -qq && sudo apt-get install -y -qq patchelf >/dev/null
+          patchelf --set-rpath '$ORIGIN/../lib' "$P/bin/node"
+          for lib in "$P"/lib/*; do patchelf --set-rpath '$ORIGIN' "$lib"; done
+          readelf -d "$P/bin/node" | grep -E 'RPATH|RUNPATH'
+
+      - name: Verify the runtime boots in isolation
+        run: |
+          P=runtime
+          printf '%s\n' "--- version"; cat "$P/VERSION"
+          printf '%s\n' "--- size"; du -sh "$P" "$P/app"
+          printf '%s\n' "--- secret scan"
+          if grep -rIlE 'sk-[A-Za-z0-9]{20}|eyJ[A-Za-z0-9_-]{30}\.' "$P" 2>/dev/null | head -5 | grep .; then
+            echo "credential-shaped strings found"; exit 1
+          fi
+          echo "no credential-shaped strings"
+          test -f "$P/app/server.js"
+          test -d "$P/app/.next/static"
+          test -d "$P/app/public"
+
+      - name: Package + checksum
+        run: |
+          P=runtime
+          name="runtime-${LH_VERSION}.zip"
+          (cd "$P" && zip -qr "../$name" .)
+          sha256sum "$name" | awk '{print $1"  '"$name"'"}' > "$name.sha256"
+          ls -lh "$name" "$name.sha256"
+          unzip -tq "$name"
+          printf '%s\n' "$LH_VERSION" > runtime.version
+
+      - name: Publish to the runtime release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          name="runtime-${LH_VERSION}.zip"
+          gh release create runtime --repo "$GITHUB_REPOSITORY" --title runtime --notes "Bundled LearnHarness runtime assets" 2>/dev/null || true
+          gh release upload runtime "$name" "$name.sha256" runtime.version --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view runtime --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'

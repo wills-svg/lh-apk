@@ -1,0 +1,158 @@
+{
+	"id": "zen",
+	"name": "OpenCode Zen (bridge)",
+	"baseUrl": "http://127.0.0.1:8897/v1",
+	"api": "openai-completions",
+	"envVar": "ZEN_BRIDGE_KEY",
+	"refresh": "openai",
+	"models": [
+		{
+			"id": "big-pickle",
+			"name": "Big Pickle",
+			"reasoning": true,
+			"input": [
+				"text"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 200000,
+			"maxTokens": 32000
+		},
+		{
+			"id": "deepseek-v4.1-flash-free",
+			"name": "DeepSeek V4.1 Flash Free",
+			"reasoning": true,
+			"input": [
+				"text",
+				"image"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 200000,
+			"maxTokens": 32000
+		},
+		{
+			"id": "flint-40b-free",
+			"name": "Flint 40B Free",
+			"reasoning": true,
+			"input": [
+				"text"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 262144,
+			"maxTokens": 65536
+		},
+		{
+			"id": "hy4-flash-free",
+			"name": "Hy4 flash Free",
+			"reasoning": true,
+			"input": [
+				"text",
+				"image"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 1048576,
+			"maxTokens": 65536
+		},
+		{
+			"id": "iceman-free",
+			"name": "Iceman Free",
+			"reasoning": true,
+			"input": [
+				"text"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 262144,
+			"maxTokens": 131072
+		},
+		{
+			"id": "mimo-v2.6-flash-free",
+			"name": "MiMo-V2.6-Flash Free",
+			"reasoning": true,
+			"input": [
+				"text",
+				"image"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 200000,
+			"maxTokens": 32000
+		},
+		{
+			"id": "nemotron-3.5-lightning-free",
+			"name": "Nemotron 3.5 Lightning Free",
+			"reasoning": true,
+			"input": [
+				"text"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 262144,
+			"maxTokens": 262144
+		},
+		{
+			"id": "nemotron-3.5-super-vl-free",
+			"name": "Nemotron 3.5 Super VL Free",
+			"reasoning": true,
+			"input": [
+				"text",
+				"image"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 1048576,
+			"maxTokens": 131072
+		},
+		{
+			"id": "seaglass-alpha-free",
+			"name": "Seaglass Alpha Free",
+			"reasoning": true,
+			"input": [
+				"text"
+			],
+			"cost": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0
+			},
+			"contextWindow": 1048576,
+			"maxTokens": 131072
+		}
+	]
+}

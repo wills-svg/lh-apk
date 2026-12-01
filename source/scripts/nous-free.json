@@ -1,0 +1,29 @@
+{
+	"id": "nous",
+	"name": "Nous Research (free)",
+	"baseUrl": "https://inference-api.nousresearch.com/v1",
+	"api": "openai-completions",
+	"envVar": "NOUS_API_KEY",
+	"refresh": "openai",
+	"freeOnly": true,
+	"models": [
+		{
+			"id": "upstage/solar-mini4:free",
+			"name": "Solar Mini 4 (free)",
+			"reasoning": true,
+			"input": ["text"],
+			"contextWindow": 524288,
+			"maxTokens": 131072,
+			"cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+		},
+		{
+			"id": "stepfun/step-3.7-flash:free",
+			"name": "Step 3.7 Flash (free)",
+			"reasoning": true,
+			"input": ["text"],
+			"contextWindow": 256000,
+			"maxTokens": 230400,
+			"cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+		}
+	]
+}
