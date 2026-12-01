@@ -3,9 +3,14 @@
   try {
     var mq = window.matchMedia('(max-width: 760px)');
     // viewport meta (always safe to (re)assert)
+    // Only assert the meta when it is missing or wrong. Rewriting it after
+    // layout has settled re-runs viewport resolution and was collapsing the
+    // transcript's scroll box on the phone.
     var vp = document.querySelector('meta[name=viewport]');
     if (!vp) { vp = document.createElement('meta'); vp.name = 'viewport'; document.head.appendChild(vp); }
-    vp.content = 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content';
+    if (vp.content.indexOf('width=device-width') < 0) {
+      vp.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+    }
     if (window.__lhMobile) { window.__lhMobile.sync(); return; }
 
     function aside() { return document.querySelector('aside.sidebar-motion'); }

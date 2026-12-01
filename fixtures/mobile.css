@@ -3,7 +3,11 @@
    Rule: no new colours, gradients, shadows or fonts — only layout, size and
    spacing, expressed with the app's own CSS variables. */
 @media (max-width: 760px) {
-  html, body { overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+  /* overflow-x: clip, NOT hidden. `hidden` turns body into a scroll
+     container, which collapses the session surface's flex sizing on the
+     phone and leaves the transcript with no scroll box at all (Chromium-
+     verified). clip clips the same overflow without creating a scroller. */
+  html, body { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
 
   /* ── Sidebar → overlay drawer ─────────────────────────────────────
      The app's own Open/Close sidebar buttons keep driving it: closed means
