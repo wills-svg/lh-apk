@@ -199,12 +199,26 @@ async function transcriptState(page) {
 		`${quiz.visibleTranscriptPx}px visible`);
 
 	if (quiz.hasQuestion && quiz.visibleTranscriptPx >= 60) {
-		const before = (await transcriptState(page))?.scrollTop ?? 0;
 		await page.evaluate((src) => { eval(src).scrollTop = 0; }, TRANSCRIPT);
 		const mid = (await transcriptState(page)).scrollTop;
-		await drag(cdp, { x: 180, y: 120 }, { x: 180, y: 40 });
+		// Drag INSIDE the strip the dock leaves visible — starting in the
+		// header (y=120 when the dock starts at 354 was fine, but the header is
+		// 60px tall and a taller dock made the same numbers land on the bar).
+		const box = await page.evaluate((src) => {
+			const el = eval(src);
+			const r = el.getBoundingClientRect();
+			const dock = document.querySelector('[data-dock-viewport]');
+			const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+			const top = Math.max(r.top, 64);
+			const bottom = Math.min(r.bottom, dockTop);
+			return { top, bottom, usable: bottom - top };
+		}, TRANSCRIPT);
+		log("drag strip:", JSON.stringify(box));
+		const startY = Math.round(box.top + box.usable * 0.75);
+		const endY = Math.round(Math.max(box.top + 8, startY - 140));
+		await drag(cdp, { x: 180, y: startY }, { x: 180, y: endY });
 		const after = (await transcriptState(page)).scrollTop;
-		check("transcript scrolls while the quiz is open", after > mid + 20, `scrollTop ${mid} → ${after}`);
+		check("transcript scrolls while the quiz is open", after > mid + 20, `scrollTop ${mid} → ${after} (drag ${startY}→${endY})`);
 	}
 
 	if (errors.length) log("page errors:", errors.slice(0, 3));
