@@ -17,7 +17,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd app/src/main/assets
-          version=3.4.0
+          version=3.4.1
           # The authenticated release API, not the raw CDN path: runners got an
           # immediate 404 from releases/download even while the asset was public.
           gh release download runtime --repo "${{ github.repository }}" \

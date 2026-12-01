@@ -146,8 +146,11 @@ async function transcriptState(page) {
 	log("server up");
 
 	const browser = await chromium.launch({ args: ["--no-sandbox"] });
+	// The app's own marker: the web UI keys phone behaviour off it (the sidebar
+	// is an overlay in the app, so it must not restore open).
 	const context = await browser.newContext({
 		viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 2,
+		userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 LearnHarnessAndroid/1",
 	});
 	const page = await context.newPage();
 	const cdp = await context.newCDPSession(page);

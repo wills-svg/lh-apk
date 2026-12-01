@@ -188,6 +188,12 @@ class MainActivity : Activity() {
 				setSupportZoom(false); builtInZoomControls = false; displayZoomControls = false
 				allowFileAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 				cacheMode = WebSettings.LOAD_DEFAULT
+				// The app's own marker. The web UI keys phone behaviour off it
+				// (the sidebar is an overlay here, so it must not restore open —
+				// an open overlay covers the transcript and makes it unscrollable).
+				if (!userAgentString.contains("LearnHarnessAndroid/")) {
+					userAgentString = userAgentString + " LearnHarnessAndroid/1"
+				}
 			}
 			v.addJavascriptInterface(Bridge(), "LHAndroid")
 			v.webViewClient = Client()
