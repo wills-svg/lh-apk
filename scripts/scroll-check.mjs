@@ -214,6 +214,24 @@ async function transcriptState(page) {
 			return { top, bottom, usable: bottom - top };
 		}, TRANSCRIPT);
 		log("drag strip:", JSON.stringify(box));
+		// THE DIAGNOSIS: is the sidebar drawer covering the transcript? If a
+		// close control exists, close it and re-test — that separates "the dock
+		// blocks panning" from "a drawer is on top of everything".
+		const drawer = await page.evaluate(() => {
+			const btn = document.querySelector('button[aria-label="Close sidebar"]');
+			const aside = document.querySelector('aside.sidebar-motion');
+			return { hasClose: !!btn, asideWidth: aside ? Math.round(aside.getBoundingClientRect().width) : 0 };
+		});
+		log("drawer:", JSON.stringify(drawer));
+		if (drawer.hasClose && drawer.asideWidth > 40) {
+			await page.click('button[aria-label="Close sidebar"]');
+			await page.waitForTimeout(600);
+			await page.evaluate((src) => { eval(src).scrollTop = 0; }, TRANSCRIPT);
+			const closedMid = (await transcriptState(page)).scrollTop;
+			await drag(cdp, { x: 180, y: Math.round(box.top + box.usable * 0.75) }, { x: 180, y: Math.round(box.top + 8) });
+			const closedAfter = (await transcriptState(page)).scrollTop;
+			check("transcript scrolls once the drawer is closed", closedAfter > closedMid + 20, `scrollTop ${closedMid} → ${closedAfter}`);
+		}
 		const chain = await page.evaluate(({ x, y }) => {
 			const out = [];
 			let el = document.elementFromPoint(x, y);
