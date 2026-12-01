@@ -1,0 +1,69 @@
+name: scroll-check
+
+# Touch scrolling must be verified in Chromium — Android's WebView engine.
+# A pass in Firefox does not transfer: that is exactly how a broken transcript
+# shipped. This boots the real standalone server and drives real touch input
+# with Playwright, measuring scrollTop before and after each gesture.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "source/**"
+      - "fixtures/**"
+      - "scripts/scroll-check.mjs"
+      - ".github/workflows/scroll-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scroll:
+    runs-on: ubuntu-latest
+    env:
+      LH_BASE: "069a6a11fb99e6d1388fba0e6680bbc8cf7921ce"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pack
+
+      - name: Checkout upstream LearnHarness (pinned)
+        run: |
+          git init -q app && cd app
+          git remote add origin https://github.com/amosblomqvist/learnharness.git
+          git fetch -q --depth 1 origin "$LH_BASE"
+          git checkout -q FETCH_HEAD
+
+      - name: Apply source overlay
+        run: UPSTREAM="$PWD/app" sh pack/scripts/apply-source.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        working-directory: app
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npx next build --webpack
+
+      - name: Patch standalone
+        working-directory: app
+        run: sh scripts/patch-standalone.sh
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-audit --no-fund playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Touch-scroll checks (Chromium, 392x830)
+        run: |
+          cp -r pack/fixtures .
+          node pack/scripts/scroll-check.mjs
+        env:
+          STANDALONE: app/.next/standalone

@@ -1,0 +1,661 @@
+{
+  "id": "chat_scrolltest_0001",
+  "title": "Scroll test: long transcript",
+  "createdAt": "2026-12-01T21:41:36.745Z",
+  "updatedAt": "2026-12-01T21:41:36.747Z",
+  "messages": [
+    {
+      "id": "msg_scroll_u_0",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 1: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161296743
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 1)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161297243,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_0"
+    },
+    {
+      "id": "msg_scroll_u_1",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 2: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161297744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 2)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161298244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_1"
+    },
+    {
+      "id": "msg_scroll_u_2",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 3: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161298744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 3)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161299244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_2"
+    },
+    {
+      "id": "msg_scroll_u_3",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 4: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161299744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 4)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161300244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_3"
+    },
+    {
+      "id": "msg_scroll_u_4",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 5: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161300744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 5)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161301244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_4"
+    },
+    {
+      "id": "msg_scroll_u_5",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 6: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161301744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 6)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161302244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_5"
+    },
+    {
+      "id": "msg_scroll_u_6",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 7: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161302744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 7)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161303244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_6"
+    },
+    {
+      "id": "msg_scroll_u_7",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 8: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161303744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 8)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161304244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_7"
+    },
+    {
+      "id": "msg_scroll_u_8",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 9: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161304744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 9)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161305244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_8"
+    },
+    {
+      "id": "msg_scroll_u_9",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 10: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161305744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 10)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161306244,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_9"
+    },
+    {
+      "id": "msg_scroll_u_10",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 11: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161306744
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 11)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161307245,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_10"
+    },
+    {
+      "id": "msg_scroll_u_11",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 12: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161307745
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 12)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161308245,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_11"
+    },
+    {
+      "id": "msg_scroll_u_12",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 13: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161308745
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 13)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161309245,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_12"
+    },
+    {
+      "id": "msg_scroll_u_13",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Question 14: explain parity measurement in surface codes."
+        }
+      ],
+      "timestamp": 1796161309745
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. A parity check measures a stabilizer by entangling an ancilla with four data qubits and reading it out. \n\n(paragraph 14)"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "custom",
+      "model": "big-pickle",
+      "usage": {
+        "input": 4447,
+        "output": 1177,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 361,
+        "totalTokens": 5624,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 1796161310245,
+      "responseId": "gen-1796145330-gjLsKk8uAjhE8z5cCsHW",
+      "rawStopReason": "stop",
+      "durationMs": 9210,
+      "thinkingLevel": "off",
+      "id": "msg_scroll_a_13"
+    }
+  ],
+  "version": 2,
+  "settings": {
+    "model": {
+      "provider": "custom",
+      "id": "deepseek-v4.1-flash-free"
+    },
+    "thinkingLevel": "off"
+  },
+  "turns": []
+}

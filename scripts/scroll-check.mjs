@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+/**
+ * Touch-scroll check for the real app in the real engine.
+ *
+ * Android's WebView is Chromium. Earlier verification used Firefox, which is
+ * why "scrolling works" passed there and still failed on the phone. This runs
+ * the built standalone server and drives Chromium with genuine touch input
+ * (CDP Input.dispatchTouchEvent — the same path a finger takes), at the phone
+ * viewport, then asserts on measured scrollTop.
+ *
+ * Every check prints its evidence first and only then its verdict, so a
+ * failure can be diagnosed without re-running.
+ */
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { join, dirname } from "node:path";
+
+const PORT = Number(process.env.PORT || 3999);
+const W = 392, H = 830;
+const STANDALONE = process.env.STANDALONE || ".next/standalone";
+const DATA = join(process.cwd(), ".scroll-data");
+
+const results = [];
+const log = (...a) => console.log(...a);
+function check(name, ok, detail) {
+	results.push({ name, ok, detail });
+	log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`);
+}
+
+async function waitForServer(url, ms = 90_000) {
+	const until = Date.now() + ms;
+	while (Date.now() < until) {
+		try { const r = await fetch(url); if (r.ok) return true; } catch {}
+		await new Promise((r) => setTimeout(r, 500));
+	}
+	return false;
+}
+
+/** A real finger drag: touchStart → several touchMove → touchEnd, with frames
+ *  between moves so the compositor (not just JS) sees a gesture. */
+async function drag(cdp, from, to, steps = 12) {
+	await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y }] });
+	for (let i = 1; i <= steps; i++) {
+		const x = from.x + ((to.x - from.x) * i) / steps;
+		const y = from.y + ((to.y - from.y) * i) / steps;
+		await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
+		await new Promise((r) => setTimeout(r, 16));
+	}
+	await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+	await new Promise((r) => setTimeout(r, 350));
+}
+
+/** The transcript scroller: the innermost scrollable box inside role="log". */
+const TRANSCRIPT = `(() => {
+  const log = document.querySelector('[data-session-surface] [role="log"]');
+  if (!log) return null;
+  for (const el of [log, ...log.querySelectorAll('*')]) {
+    const cs = getComputedStyle(el);
+    if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight - el.clientHeight > 40) return el;
+  }
+  return null;
+})()`;
+
+async function transcriptState(page) {
+	return page.evaluate((src) => {
+		const el = eval(src);
+		if (!el) return null;
+		const r = el.getBoundingClientRect();
+		const cs = getComputedStyle(el);
+		return { scrollTop: Math.round(el.scrollTop), max: el.scrollHeight - el.clientHeight,
+			clientH: el.clientHeight, top: Math.round(r.top), bottom: Math.round(r.bottom),
+			touchAction: cs.touchAction, overscroll: cs.overscrollBehaviorY, overflowY: cs.overflowY };
+	}, TRANSCRIPT);
+}
+
+(async () => {
+	// A private data dir: the fixtures, nothing from the repo's real records.
+	rmSync(DATA, { recursive: true, force: true });
+	mkdirSync(join(DATA, "chats"), { recursive: true });
+	cpSync("fixtures/chats", join(DATA, "chats"), { recursive: true });
+
+	const server = spawn(process.execPath, [join(STANDALONE, "server.js")], {
+		env: { ...process.env, PORT: String(PORT), HOSTNAME: "127.0.0.1", NODE_ENV: "production",
+			LH_DATA_DIR: DATA, LH_ROOT: process.cwd(), NEXT_TELEMETRY_DISABLED: "1" },
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	const serverLog = [];
+	server.stdout.on("data", (d) => serverLog.push(String(d)));
+	server.stderr.on("data", (d) => serverLog.push(String(d)));
+
+	const base = `http://127.0.0.1:${PORT}`;
+	if (!(await waitForServer(base + "/api/settings"))) {
+		log("server log:\n" + serverLog.join("").slice(-4000));
+		throw new Error("server did not start");
+	}
+	log("server up");
+
+	const browser = await chromium.launch({ args: ["--no-sandbox"] });
+	const context = await browser.newContext({
+		viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 2,
+	});
+	const page = await context.newPage();
+	const cdp = await context.newCDPSession(page);
+	const errors = [];
+	page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 200)));
+
+	/* ── 1. chat transcript ─────────────────────────────────────────── */
+	await page.goto(base + "/chat/chat_scrolltest_0001", { waitUntil: "domcontentloaded" });
+	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
+	await page.waitForTimeout(1500);
+
+	let st = await transcriptState(page);
+	log("transcript:", JSON.stringify(st));
+	check("transcript is scrollable", !!st && st.max > 100, st ? `max=${st.max}` : "no scroller");
+
+	if (st && st.max > 100) {
+		// Swipe UP (finger moves up) from the middle of the transcript: reads
+		// back through history — the gesture the user says does nothing.
+		await page.evaluate((src) => { eval(src).scrollTop = 0; }, TRANSCRIPT);
+		const before = (await transcriptState(page)).scrollTop;
+		await drag(cdp, { x: 180, y: 620 }, { x: 180, y: 260 });
+		const after = (await transcriptState(page)).scrollTop;
+		check("swipe up moves the transcript", after > before + 40, `scrollTop ${before} → ${after}`);
+	}
+
+	/* ── 2. quiz dock must not bury the transcript ──────────────────── */
+	await page.goto(base + "/chat/chat_scrolltest_quiz", { waitUntil: "domcontentloaded" });
+	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
+	await page.waitForTimeout(1800);
+
+	const quiz = await page.evaluate(() => {
+		const dock = document.querySelector('[data-dock-viewport]');
+		const log = document.querySelector('[data-session-surface] [role="log"]');
+		const scroller = [...(log ? log.querySelectorAll('*') : [])].find((el) => {
+			const cs = getComputedStyle(el);
+			return /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight - el.clientHeight > 40;
+		});
+		const visible = () => {
+			if (!scroller) return 0;
+			const r = scroller.getBoundingClientRect();
+			const top = Math.max(r.top, 0);
+			// Subtract every dock element that covers this strip.
+			let covered = 0;
+			for (const el of document.querySelectorAll('[data-dock-viewport], [data-dock-viewport] *')) {
+				const b = el.getBoundingClientRect();
+				if (b.height && b.top < r.bottom && b.bottom > r.top) {
+					const o = Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
+					covered = Math.max(covered, o);
+				}
+			}
+			return Math.round(Math.max(0, r.bottom - top - covered));
+		};
+		return { hasQuestion: !!document.querySelector('[data-testid="question-dock"]'),
+			visibleTranscriptPx: visible(),
+			dockTop: dock ? Math.round(dock.getBoundingClientRect().top) : null };
+	});
+	log("quiz layout:", JSON.stringify(quiz));
+	check("quiz actually rendered", quiz.hasQuestion === true, `question-dock present=${quiz.hasQuestion}`);
+	check("transcript stays visible with the quiz open", quiz.visibleTranscriptPx >= 120,
+		`${quiz.visibleTranscriptPx}px visible`);
+
+	if (quiz.hasQuestion && quiz.visibleTranscriptPx >= 60) {
+		const before = (await transcriptState(page))?.scrollTop ?? 0;
+		await page.evaluate((src) => { eval(src).scrollTop = 0; }, TRANSCRIPT);
+		const mid = (await transcriptState(page)).scrollTop;
+		await drag(cdp, { x: 180, y: 120 }, { x: 180, y: 40 });
+		const after = (await transcriptState(page)).scrollTop;
+		check("transcript scrolls while the quiz is open", after > mid + 20, `scrollTop ${mid} → ${after}`);
+	}
+
+	if (errors.length) log("page errors:", errors.slice(0, 3));
+
+	await browser.close();
+	server.kill("SIGTERM");
+
+	const failed = results.filter((r) => !r.ok);
+	log(`\n${results.length - failed.length}/${results.length} checks passed`);
+	if (failed.length) {
+		log("server tail:\n" + serverLog.join("").slice(-1500));
+		process.exit(1);
+	}
+	log("SCROLL CHECKS PASS");
+})().catch((e) => { console.error("SCROLL CHECK ERROR", e.message); process.exit(1); });
