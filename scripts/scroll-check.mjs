@@ -86,6 +86,20 @@ async function applyInjection(page) {
 	await page.waitForTimeout(500);
 }
 
+/** Wait until a real transcript scroller exists and overflows. The injected
+ *  layer closes the drawer on a timer, which re-renders the session and
+ *  unmounts the scroller for a beat — a fixed sleep samples that gap and
+ *  reports "no scroller". */
+async function waitForScroller(page, ms = 12_000) {
+	const until = Date.now() + ms;
+	while (Date.now() < until) {
+		const st = await transcriptState(page);
+		if (st && st.max > 100) return st;
+		await new Promise((r) => setTimeout(r, 250));
+	}
+	return await transcriptState(page);
+}
+
 /** The transcript scroller: the innermost scrollable box inside role="log". */
 const TRANSCRIPT = `(() => {
   const log = document.querySelector('[data-session-surface] [role="log"]');
@@ -145,7 +159,7 @@ async function transcriptState(page) {
 	await page.goto(base + "/chat/chat_scrolltest_0001", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
 	await applyInjection(page);
-	await page.waitForTimeout(1500);
+	await page.waitForTimeout(600);
 
 	// The drawer is checked FIRST, on the plain page: at 392px an open 288px
 	// drawer covers the transcript and nothing else can pan (Chromium-proven).
@@ -179,7 +193,7 @@ async function transcriptState(page) {
 		log("drawer closed for the rest of the run");
 	}
 
-	let st = await transcriptState(page);
+	let st = await waitForScroller(page);
 	log("transcript:", JSON.stringify(st));
 	check("transcript is scrollable", !!st && st.max > 100, st ? `max=${st.max}` : "no scroller");
 
@@ -197,7 +211,7 @@ async function transcriptState(page) {
 	await page.goto(base + "/chat/chat_scrolltest_quiz", { waitUntil: "domcontentloaded" });
 	await page.waitForFunction(() => document.querySelector('[data-session-surface] [role="log"]'), null, { timeout: 30_000 });
 	await applyInjection(page);
-	await page.waitForTimeout(1800);
+	await waitForScroller(page);
 
 	const quiz = await settle(page, () => page.evaluate(() => {
 		const dock = document.querySelector('[data-dock-viewport]');
