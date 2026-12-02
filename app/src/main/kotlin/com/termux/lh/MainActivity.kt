@@ -16,7 +16,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.view.OnBackPressedCallback
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import com.termux.lh.AppWebView.Callbacks
 

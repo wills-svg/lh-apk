@@ -28,7 +28,7 @@ import java.net.URLDecoder
 class AppWebView(context: Context, private val callbacks: Callbacks) : WebView(context) {
 	interface Callbacks {
 		/** A file chooser was requested by the page; return true if handled. */
-		fun chooseFiles(callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean
+		fun chooseFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean
 		fun requestMic(grant: () -> Unit, deny: () -> Unit)
 		fun download(url: String, disposition: String?, mime: String?)
 		fun onReady()
@@ -100,14 +100,14 @@ class AppWebView(context: Context, private val callbacks: Callbacks) : WebView(c
 			}
 			return true
 		}
-		override fun onPageFinished(view: WebView, url: String?) = onPageFinished()
+		override fun onPageFinished(view: WebView, url: String?) { onPageFinished() }
 		override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
 			callbacks.onCrashed(); return true
 		}
 	}
 
 	private inner class Chrome : WebChromeClient() {
-		override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =
+		override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean =
 			callbacks.chooseFiles(cb, params)
 
 		override fun onPermissionRequest(request: PermissionRequest) {
