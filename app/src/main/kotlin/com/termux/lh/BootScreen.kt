@@ -27,7 +27,7 @@ object Palette {
  * Pure view code: observe [Server] and call [render], or show the failure
  * panel with Retry / Copy log.
  */
-class BootScreen(context: Context, private val onRetry: () -> Unit, private val onCopyLog: () -> Unit) {
+class BootScreen(private val context: Context, private val onRetry: () -> Unit, private val onCopyLog: () -> Unit) {
 	val root: LinearLayout = LinearLayout(context).apply {
 		orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
 		setPadding(dpi(32), dpi(32), dpi(32), dpi(32))
@@ -41,7 +41,7 @@ class BootScreen(context: Context, private val onRetry: () -> Unit, private val 
 	private var spin = 0
 
 	init {
-		val c = context
+		val c = this.context
 		root.addView(ImageView(c).apply { setImageResource(R.drawable.lh_mark) }, LinearLayout.LayoutParams(dpi(64), dpi(64)))
 		root.addView(TextView(c).apply {
 			text = "LearnHarness"; typeface = Typeface.SERIF; setTextColor(Palette.FG)
@@ -66,9 +66,10 @@ class BootScreen(context: Context, private val onRetry: () -> Unit, private val 
 		root.addView(errorBox, LinearLayout.LayoutParams(-1, -2))
 	}
 
-	private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, root.resources.displayMetrics)
+	// Never touch `root` here: these run from `root`'s own initializer, before it is assigned.
+	private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics)
 	private fun dpi(v: Int) = dp(v.toFloat()).toInt()
-	private fun mono(size: Float, color: Int) = TextView(root.context).apply {
+	private fun mono(size: Float, color: Int) = TextView(context).apply {
 		typeface = Typeface.MONOSPACE; setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
 		letterSpacing = 0.12f; isAllCaps = true
 	}
