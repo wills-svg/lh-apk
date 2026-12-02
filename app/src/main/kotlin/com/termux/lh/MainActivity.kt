@@ -2,7 +2,7 @@ package com.termux.lh
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -14,7 +14,6 @@ import android.webkit.WebView
 import java.io.File
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
@@ -26,7 +25,7 @@ import com.termux.lh.AppWebView.Callbacks
  * focused classes ([BootScreen], [AppWebView], [Attachments], [PluginInstaller]);
  * this class only composes them and owns the Activity Result launchers.
  */
-class MainActivity : Activity(), Callbacks {
+class MainActivity : ComponentActivity(), Callbacks {
 	private lateinit var host: FrameLayout
 	private lateinit var boot: BootScreen
 	private var web: AppWebView? = null

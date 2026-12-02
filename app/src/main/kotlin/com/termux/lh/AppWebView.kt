@@ -218,11 +218,14 @@ class Attachments(private val ctx: Context) {
 		finally { copying = false }
 	}
 
-	private fun copy(uri: Uri): File? = try {
-		val target = uniqueFile(dir, displayName(uri))
-		ctx.contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(target).use { input.copyTo(it) } } ?: return null
-		target
-	} catch (_: Exception) { null }
+	private fun copy(uri: Uri): File? {
+		return try {
+			val target = uniqueFile(dir, displayName(uri))
+			val input = ctx.contentResolver.openInputStream(uri) ?: return null
+			input.use { source -> FileOutputStream(target).use { sink -> source.copyTo(sink) } }
+			target
+		} catch (_: Exception) { null }
+	}
 
 	private fun displayName(uri: Uri): String {
 		var name: String? = null
