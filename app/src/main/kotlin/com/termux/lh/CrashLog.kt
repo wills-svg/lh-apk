@@ -16,9 +16,12 @@ import java.util.Locale
  * without logcat access is still diagnosable.
  */
 object CrashLog {
-	private fun file(ctx: Context): File? = try {
-		File(ctx.getExternalFilesDir(null) ?: return null, "crash.log")
-	} catch (_: Exception) { null }
+	private fun file(ctx: Context): File? {
+		return try {
+			val dir = ctx.getExternalFilesDir(null) ?: return null
+			File(dir, "crash.log")
+		} catch (_: Exception) { null }
+	}
 
 	fun install(ctx: Context) {
 		val previous = Thread.getDefaultUncaughtExceptionHandler()
