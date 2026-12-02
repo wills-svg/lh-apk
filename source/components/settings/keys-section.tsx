@@ -43,7 +43,6 @@ import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { DictationLanguageSetting } from "@/components/dictation-language";
-import { OAuthConnections, OAUTH_ENV_VARS } from "./oauth-connections.tsx";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -124,9 +123,6 @@ export function classifyKeys(
 	const unknownRows: AuthKeyStatus[] = [];
 	for (const s of statuses) {
 		if (isTool(s.id)) continue;
-		// Token providers that sign in through OAuth own a Connect row in this
-		// section — a second paste box for the same JWT would be ambiguous.
-		if (OAUTH_ENV_VARS.has(s.id)) continue;
 		// The custom endpoint's key has its OWN home (the Custom endpoint
 		// section), so it never shows here — not as a provider row, not as an
 		// "other stored variable".
@@ -141,7 +137,7 @@ export function classifyKeys(
 		providerRows,
 		toolRows: TOOL_IDS.map((id) => byId.get(id) ?? synth(id)),
 		unknownRows,
-		addable: (providers ?? []).filter((p) => !byId.has(p.envVar) && !OAUTH_ENV_VARS.has(p.envVar)),
+		addable: (providers ?? []).filter((p) => !byId.has(p.envVar)),
 	};
 }
 
@@ -190,8 +186,6 @@ function KeyTableRow({
 	testid: string;
 }) {
 	const envOwned = status.source === "env";
-	// Keyless engines store an instance URL, not a secret — say so.
-	const isUrl = status.id.endsWith("_URL");
 	const [value, setValue] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -222,8 +216,8 @@ function KeyTableRow({
 						onKeyDown={(e) => {
 							if (e.key === "Enter") void save();
 						}}
-						placeholder={isUrl ? "Paste instance URL…" : "Paste key…"}
-						aria-label={isUrl ? `${label} URL` : `${label} key`}
+						placeholder="Paste key…"
+						aria-label={`${label} key`}
 						data-testid={`${testid}-input`}
 						disabled={busy}
 						autoFocus
@@ -308,6 +302,112 @@ function KeyTableRow({
 
 /** The Add-provider control — the table's last row, the app's shared
  *  dropdown look (portaled menu, the search + arrow-walk machine). */
+/** One pi-side provider row as GET /api/pi-providers reports it. */
+interface PiProviderRow {
+	id: string; name: string; baseUrl: string; envVar: string; refresh: string | null;
+	enabled: boolean; modelsPinned: boolean; shipped: boolean; freeOnly: boolean; modelCount: number; keyPresent: boolean;
+}
+
+/** Settings → Providers: the extra providers (twichy, tokenmax, fasfas, numes,
+ *  nous, zen, …) with an editable base URL, an on/off switch, a live model
+ *  count and a per-provider Refresh. Model lists change often upstream, so
+ *  the count and the Refresh button are the adaptive surface; the app also
+ *  refreshes every keyed provider's catalog at boot and every 6 hours. */
+function PiProvidersGroup() {
+	const [rows, setRows] = useState<PiProviderRow[] | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [busy, setBusy] = useState<string | null>(null);
+
+	async function load() {
+		try {
+			const res = await fetch("/api/pi-providers");
+			if (!res.ok) throw new Error("Unable to load providers.");
+			setRows(((await res.json()) as { providers: PiProviderRow[] }).providers);
+		} catch (e) { setError(e instanceof Error ? e.message : "Unable to load providers."); }
+	}
+	useEffect(() => { void load(); }, []);
+
+	async function save(id: string, patch: Record<string, unknown>) {
+		setBusy(id); setError(null);
+		try {
+			const res = await fetch("/api/pi-providers", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, patch }) });
+			const body = (await res.json().catch(() => ({}))) as { error?: string };
+			if (!res.ok) throw new Error(body.error ?? "Save failed.");
+			await load();
+		} catch (e) { setError(e instanceof Error ? e.message : "Save failed."); }
+		finally { setBusy(null); }
+	}
+
+	async function refresh(id: string) {
+		setBusy(`${id}:refresh`); setError(null);
+		try {
+			const res = await fetch("/api/pi-providers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+			const body = (await res.json().catch(() => ({}))) as { error?: string };
+			if (!res.ok) throw new Error(body.error ?? "Refresh failed.");
+			await load();
+			notifySettingsSaved("keys");
+		} catch (e) { setError(e instanceof Error ? e.message : "Refresh failed."); }
+		finally { setBusy(null); }
+	}
+
+	if (rows === null) return error ? <p role="alert" className="px-1 text-xs text-error">{error}</p> : null;
+	if (!rows.length) return null;
+	return (
+		<SettingsGroup label="Providers" testid="group-pi-providers">
+			{rows.map((r) => (
+				<PiProviderEditor key={r.id} row={r} busy={busy === r.id} refreshing={busy === `${r.id}:refresh`} onSave={(patch) => save(r.id, patch)} onRefresh={() => refresh(r.id)} />
+			))}
+			{error && <p role="alert" className="px-1 text-xs text-error">{error}</p>}
+			<p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+				Base URLs and model lists are editable. Catalogs refresh at startup, every 6 hours, and on demand; pin a list to stop a provider from changing.
+			</p>
+		</SettingsGroup>
+	);
+}
+
+function PiProviderEditor({ row, busy, refreshing, onSave, onRefresh }: {
+	row: PiProviderRow; busy: boolean; refreshing: boolean;
+	onSave: (patch: Record<string, unknown>) => void; onRefresh: () => void;
+}) {
+	const [open, setOpen] = useState(false);
+	const [url, setUrl] = useState(row.baseUrl);
+	useEffect(() => setUrl(row.baseUrl), [row.baseUrl]);
+	const link = `font-mono text-[11px] text-muted-foreground`;
+	const act = "text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline";
+	return (
+		<div data-testid={`pi-provider-${row.id}`} className={row.enabled ? undefined : "opacity-60"}>
+			<button type="button" aria-expanded={open} data-testid={`pi-provider-${row.id}-row`} onClick={() => setOpen((v) => !v)}
+				className="flex w-full items-center justify-between gap-3 rounded-sm px-1 py-1.5 text-left transition-colors hover:bg-accent/50">
+				<span className="font-ui text-xs text-foreground">{row.name}</span>
+				<span className="flex items-center gap-2">
+					<span data-testid={`pi-provider-${row.id}-count`} className={link}>{row.modelCount} models{!row.keyPresent ? " · needs key" : ""}</span>
+				</span>
+			</button>
+			{open && (
+				<div className="flex flex-col gap-1.5 px-1 pb-2" data-testid={`pi-provider-${row.id}-editor`}>
+					<label className="flex items-center gap-2">
+						<span className="shrink-0 font-ui text-[11px] text-muted-foreground">Base URL</span>
+						<input type="text" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={`${row.name} base URL`} data-testid={`pi-provider-${row.id}-url`}
+							className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50" />
+						<button type="button" disabled={busy || !url.trim() || url === row.baseUrl} onClick={() => onSave({ baseUrl: url.trim() })} className={`shrink-0 ${act}`}>Save</button>
+					</label>
+					<div className="flex items-center gap-3">
+						<button type="button" disabled={busy || refreshing} onClick={() => onSave({ enabled: !row.enabled })} className={act}>{row.enabled ? "Disable" : "Enable"}</button>
+						{row.refresh && (
+							<button type="button" disabled={busy || refreshing || !row.enabled} onClick={onRefresh} data-testid={`pi-provider-${row.id}-refresh`} className={act}>
+								{refreshing ? "Refreshing…" : "Refresh models"}
+							</button>
+						)}
+						<button type="button" disabled={busy || refreshing} onClick={() => onSave({ modelsPinned: !row.modelsPinned })} className={act}>
+							{row.modelsPinned ? "Unpin list" : "Pin list"}
+						</button>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}
+
 function AddProviderRow({
 	addable,
 	onPick,
@@ -578,10 +678,7 @@ export function KeysSection({
 				</div>}
 			</SettingsGroup>
 
-			<SettingsGroup label="Accounts (OAuth)" testid="group-oauth-accounts">
-				<OAuthConnections onChange={() => void reload()} />
-			</SettingsGroup>
-
+			<PiProvidersGroup />
 			<SettingsGroup label="Subscriptions" testid="group-subscriptions">
 				<SubscriptionConnections />
 			</SettingsGroup>

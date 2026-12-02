@@ -14,9 +14,9 @@
 
 import { createProvider, type Api, type Model } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { PATHS } from "../../config.ts";
 import { piModels } from "../agent/models.ts";
 
@@ -42,8 +42,15 @@ interface PiProviderConfig {
 	refresh?: "openai" | "freepi";
 	/** Keep only `:free` models with exact-zero pricing (numes-style catalogs). */
 	freeOnly?: boolean;
+	/** User edits (data/pi-providers.json): a disabled row is registered nowhere. */
+	enabled?: boolean;
+	/** When true the user pinned the model list in Settings: live refresh skips it. */
+	modelsPinned?: boolean;
 	models: Array<Record<string, unknown>>;
 }
+
+/** Per-row fields a user may edit in Settings → Providers. */
+export type PiProviderPatch = { baseUrl?: string; enabled?: boolean; modelsPinned?: boolean; models?: Array<Record<string, unknown>> };
 
 interface PiProvidersFile {
 	version: number;
@@ -70,18 +77,67 @@ const MODEL_CACHE_FILE = join(PATHS.data, "pi-models-cache.json");
 
 let cache: { file: PiProvidersFile; mtimeMs: number; path: string } | undefined;
 
+function readJson(path: string): { file: PiProvidersFile; mtimeMs: number } | undefined {
+	try {
+		const stat = statSync(path);
+		const file = JSON.parse(readFileSync(path, "utf-8")) as PiProvidersFile;
+		if (!file || !Array.isArray(file.providers)) return undefined;
+		return { file, mtimeMs: stat.mtimeMs };
+	} catch { return undefined; }
+}
+
+/** The effective provider table: shipped default rows, with the user's
+ *  data/pi-providers.json edits layered on by id (edits win; a row present
+ *  only in the data file is kept as a user-added provider). Cached on the
+ *  newest mtime of both files so a Settings save re-reads immediately. */
 function loadConfig(): PiProvidersFile | undefined {
-	for (const path of [CONFIG_FILE, DEFAULT_FILE]) {
-		try {
-			const stat = statSync(path);
-			if (cache && cache.path === path && cache.mtimeMs === stat.mtimeMs) return cache.file;
-			const file = JSON.parse(readFileSync(path, "utf-8")) as PiProvidersFile;
-			if (!file || !Array.isArray(file.providers)) continue;
-			cache = { file, mtimeMs: stat.mtimeMs, path };
-			return file;
-		} catch { /* try next */ }
+	const base = readJson(DEFAULT_FILE);
+	const user = readJson(CONFIG_FILE);
+	if (!base && !user) return undefined;
+	const mtimeMs = Math.max(base?.mtimeMs ?? 0, user?.mtimeMs ?? 0);
+	if (cache && cache.mtimeMs === mtimeMs) return cache.file;
+	const rows = new Map<string, PiProviderConfig>();
+	for (const row of base?.file.providers ?? []) if (row?.id) rows.set(row.id, { ...row });
+	for (const row of user?.file.providers ?? []) {
+		if (!row?.id) continue;
+		// A user row REPLACES the shipped row's edited fields and its model list
+		// when it carries one; otherwise the shipped models stay as the seed.
+		const shipped = rows.get(row.id);
+		rows.set(row.id, shipped ? { ...shipped, ...row, models: Array.isArray(row.models) && row.models.length ? row.models : shipped.models } : row);
 	}
-	return undefined;
+	const file: PiProvidersFile = { version: 1, providers: [...rows.values()] };
+	cache = { file, mtimeMs, path: CONFIG_FILE };
+	return file;
+}
+
+/** Every effective row with its provenance, for GET /api/pi-providers. */
+export function piProviderRows(): Array<PiProviderConfig & { shipped: boolean }> {
+	const shippedIds = new Set((readJson(DEFAULT_FILE)?.file.providers ?? []).map((r) => r.id));
+	return (loadConfig()?.providers ?? []).map((row) => ({ ...row, shipped: shippedIds.has(row.id) }));
+}
+
+/** Persist user edits: writes/merges data/pi-providers.json (never the shipped file). */
+export function patchPiProvider(id: string, patch: PiProviderPatch): PiProviderConfig {
+	if (!id || !/^[a-z0-9][a-z0-9._-]*$/i.test(id)) throw new Error("Invalid provider id.");
+	if (patch.baseUrl !== undefined) {
+		let url: URL;
+		try { url = new URL(patch.baseUrl); } catch { throw new Error("Base URL must be a valid http(s) URL."); }
+		if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Base URL must be http(s).");
+		patch.baseUrl = url.toString().replace(/\/+$/, "");
+	}
+	if (patch.models !== undefined && (!Array.isArray(patch.models) || patch.models.some((m) => !m || typeof m !== "object" || typeof m.id !== "string"))) throw new Error("models must be an array of {id,…} objects.");
+	const current = loadConfig()?.providers ?? [];
+	const row = current.find((r) => r.id === id);
+	if (!row) throw new Error(`Unknown provider "${id}".`);
+	const next: PiProviderConfig = { ...row, ...patch };
+	const user = readJson(CONFIG_FILE)?.file ?? { version: 1, providers: [] };
+	const others = (user.providers ?? []).filter((r) => r.id !== id);
+	const out: PiProvidersFile = { version: 1, providers: [...others, next] };
+	mkdirSync(dirname(CONFIG_FILE), { recursive: true });
+	writeFileSync(CONFIG_FILE, JSON.stringify(out, null, "\t") + "\n");
+	cache = undefined;
+	syncPiProviders();
+	return next;
 }
 
 // ── live catalogs ────────────────────────────────────────────────────
@@ -136,7 +192,7 @@ let refreshing: Promise<void> | undefined;
 /** Pull every live catalog now; re-register what changed. Never throws. */
 export function refreshPiModels(): Promise<void> {
 	refreshing ??= (async () => {
-		const rows = (loadConfig()?.providers ?? []).filter((r) => r.refresh);
+		const rows = (loadConfig()?.providers ?? []).filter((r) => r.refresh && r.enabled !== false && !r.modelsPinned);
 		const results = await Promise.allSettled(rows.map(async (r) => [r.id, await fetchCatalog(r)] as const));
 		let changed = false;
 		for (const r of results) {
@@ -150,6 +206,18 @@ export function refreshPiModels(): Promise<void> {
 		}
 	})().finally(() => { refreshing = undefined; });
 	return refreshing;
+}
+
+/** Refresh ONE provider's live catalog now (Settings → Providers → Refresh). */
+export async function refreshPiProvider(id: string): Promise<boolean> {
+	const row = loadConfig()?.providers.find((r) => r.id === id && r.enabled !== false);
+	if (!row) throw new Error(`Unknown or disabled provider "${id}".`);
+	const list = await fetchCatalog(row);
+	if (!list) return false;
+	liveModels = { ...liveModels, [id]: list };
+	try { writeFileSync(MODEL_CACHE_FILE, JSON.stringify(liveModels)); } catch { /* read-only data dir */ }
+	syncPiProviders();
+	return true;
 }
 
 function scheduleRefresh(): void {
@@ -241,7 +309,7 @@ export function syncPiProviders(): void {
 	const file = loadConfig();
 	const wanted = new Set<string>();
 	for (const row of file?.providers ?? []) {
-		if (!row?.id || !row.baseUrl || !Array.isArray(row.models)) continue;
+		if (!row?.id || !row.baseUrl || !Array.isArray(row.models) || row.enabled === false) continue;
 		wanted.add(row.id);
 		collection.setProvider(createProvider<Api>({
 			id: row.id,
@@ -280,7 +348,7 @@ export function syncPiProviders(): void {
 export function piProviderStatus(): Array<{ id: string; envVar: string; keyPresent: boolean }> {
 	const file = loadConfig();
 	return (file?.providers ?? [])
-		.filter((row) => row?.id && row.baseUrl)
+		.filter((row) => row?.id && row.baseUrl && row.enabled !== false)
 		// A local bridge is usable without a stored secret; a key Present here
 		// means "this provider is usable and belongs in the picker".
 		.map((row) => ({ id: row.id, envVar: row.envVar ?? "", keyPresent: resolveApiKey(row).source !== "keyless" || isLocalRow(row) }));

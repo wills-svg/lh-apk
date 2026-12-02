@@ -313,7 +313,15 @@ class MainActivity : Activity() {
 	// ── downloads (exports, artifacts) ──────────────────────────────────
 
 	private fun download(url: String, disposition: String?, mime: String?) {
-		val name = URLUtil.guessFileName(url, disposition, mime)
+		// A blob: download carries the anchor's `download` name in the disposition;
+		// Android has no MIME for some extensions (.apkg), so guessFileName may drop
+		// it. Prefer the disposition name verbatim when it has an extension.
+		var name = URLUtil.guessFileName(url, disposition, mime)
+		disposition?.let { d ->
+			val m = Regex("filename\*?=(?:"([^"]+)"|([^;\s]+))").find(d)
+			val raw = (m?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: m?.groupValues?.get(2))?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+			if (!raw.isNullOrBlank() && raw.contains('.') && !raw.contains('/')) name = raw
+		}
 		if (url.startsWith("blob:") || url.startsWith("data:")) {
 			val js = "(async function(){try{const r=await fetch(${JSONObject.quote(url)});const b=await r.blob();" +
 				"const fr=new FileReader();fr.onload=function(){LHAndroid.save(fr.result.split(',')[1]," +
