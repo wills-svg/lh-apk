@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity(), Callbacks {
 		window.statusBarColor = Palette.BG
 		window.navigationBarColor = Palette.BG
 		host = FrameLayout(this).apply { setBackgroundColor(Palette.BG); fitsSystemWindows = true }
-		boot = BootScreen(this, onRetry = { startServer(retry = true) }, onCopyLog = copyLog)
+		boot = BootScreen(this, onRetry = { startServer(retry = true) }, onCopyLog = ::copyLog)
 		host.addView(boot.root, FrameLayout.LayoutParams(-1, -1))
 		setContentView(host)
 		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
