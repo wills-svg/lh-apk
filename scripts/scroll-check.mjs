@@ -319,6 +319,46 @@ async function transcriptState(page) {
 		check("transcript scrolls while the quiz is open", after > mid + 20, `scrollTop ${mid} → ${after} (drag ${startY}→${endY})`);
 	}
 
+	/* ── 3. the settings sheet must fit a phone screen ──────────────── */
+	await page.goto(base + "/chat/chat_scrolltest_0001", { waitUntil: "domcontentloaded" });
+	await page.waitForFunction(() => document.querySelector('[data-testid="settings-entry"]') || document.querySelector('button[aria-label="Settings"]'), null, { timeout: 30_000 }).catch(() => {});
+	await applyInjection(page);
+	const opened = await page.evaluate(() => {
+		const entry = document.querySelector('[data-testid="settings-entry"]') || document.querySelector('button[aria-label="Settings"]');
+		if (!entry) {
+			// The drawer is closed by design; open it to reach settings.
+			const openBtn = document.querySelector('button[aria-label="Open sidebar"]');
+			if (openBtn) openBtn.click();
+		}
+		return true;
+	});
+	await page.waitForTimeout(700);
+	await page.evaluate(() => {
+		const entry = document.querySelector('[data-testid="settings-entry"]') || document.querySelector('button[aria-label="Settings"]');
+		if (entry) entry.click();
+	});
+	await page.waitForTimeout(1200);
+	const settings = await page.evaluate(() => {
+		const el = document.querySelector('[data-testid="settings-dialog"]');
+		if (!el) return { present: false };
+		const r = el.getBoundingClientRect();
+		return { present: true, top: Math.round(r.top), left: Math.round(r.left),
+			width: Math.round(r.width), height: Math.round(r.height),
+			viewportW: window.innerWidth, viewportH: window.innerHeight,
+			overflowRight: Math.round(Math.max(0, r.right - window.innerWidth)),
+			overflowBottom: Math.round(Math.max(0, r.bottom - window.innerHeight)),
+			docOverflow: document.documentElement.scrollWidth - window.innerWidth };
+	});
+	log("settings sheet:", JSON.stringify(settings));
+	if (settings.present) {
+		check("settings sheet fits the viewport", settings.overflowRight <= 1 && settings.overflowBottom <= 1,
+			`right +${settings.overflowRight}px, bottom +${settings.overflowBottom}px`);
+		check("settings sheet uses the screen", settings.width >= settings.viewportW - 2 && settings.height >= settings.viewportH * 0.9,
+			`${settings.width}x${settings.height} in ${settings.viewportW}x${settings.viewportH}`);
+	} else {
+		check("settings dialog opened", false, "no [data-testid=settings-dialog] — could not reach it");
+	}
+
 	if (errors.length) log("page errors:", errors.slice(0, 3));
 
 	await browser.close();

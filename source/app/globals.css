@@ -749,3 +749,115 @@ body {
 		height: 100vh;
 	}
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   PHONE SETTINGS SHEET (<= 760px)
+
+   The settings surface is a 920x620 desktop dialog with a 12rem side nav.
+   On a 392px screen that card keeps its desktop size, so it renders partly
+   off-screen — only a strip of it is visible and most content is
+   unreachable. This turns it into a full-bleed sheet and stacks its nav as a
+   horizontal chip row. Layout and sizing only: no colours, fonts, shadows or
+   gradients are introduced, so the app's look is unchanged.
+   ───────────────────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+	[data-testid="settings-dialog"] {
+		width: 100vw !important;
+		max-width: 100vw !important;
+		height: 100vh !important;
+		height: 100dvh !important;
+		max-height: 100dvh !important;
+		border: 0 !important;
+		border-radius: 0 !important;
+		margin: 0 !important;
+	}
+	[data-testid="settings-dialog"] > header {
+		height: 3.25rem;
+		padding-inline: 1rem;
+	}
+	/* header + (nav, content)  ->  header / chip row / content */
+	[data-testid="settings-dialog"] > div {
+		flex-direction: column;
+		overflow-x: clip;
+	}
+	[data-testid="settings-nav"] {
+		width: auto !important;
+		max-width: 100%;
+		flex: 0 0 auto;
+		flex-direction: row !important;
+		flex-wrap: nowrap;
+		gap: 0.25rem;
+		padding: 0.5rem;
+		overflow-x: auto;
+		overflow-y: hidden;
+		border-right: 0 !important;
+		border-bottom: 1px solid var(--border);
+		scrollbar-width: none;
+		overscroll-behavior-x: contain;
+	}
+	[data-testid="settings-nav"]::-webkit-scrollbar {
+		display: none;
+	}
+	[data-testid="settings-nav"] > div {
+		flex: 0 0 auto;
+	}
+	[data-testid="settings-nav"] hr {
+		display: none;
+	}
+	[data-testid="settings-nav"] button {
+		width: auto !important;
+		white-space: nowrap;
+		min-height: 2.25rem;
+		padding-inline: 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+	}
+	[data-testid="settings-nav"] button[aria-current="true"] {
+		border-color: var(--muted-foreground);
+	}
+	[data-testid="settings-content"] {
+		width: 100%;
+	}
+	/* Two- and three-column setting grids become one column on a phone. */
+	[data-testid="settings-content"] [class*="grid-cols-2"],
+	[data-testid="settings-content"] [class*="grid-cols-3"] {
+		grid-template-columns: minmax(0, 1fr) !important;
+	}
+	[data-testid="settings-content"] input,
+	[data-testid="settings-content"] select,
+	[data-testid="settings-content"] textarea {
+		max-width: 100%;
+	}
+	[data-testid="settings-content"] pre,
+	[data-testid="settings-content"] table {
+		max-width: 100%;
+		overflow-x: auto;
+	}
+	[data-testid="settings-content"] [class*="whitespace-nowrap"] {
+		white-space: normal;
+	}
+	/* Inline links in settings are ~15px tall; the box grows, nothing else. */
+	[data-testid="settings-content"] p a,
+	[data-testid="settings-content"] button a,
+	[data-testid="settings-content"] span a {
+		display: inline-block;
+		padding-block: 0.55rem;
+		padding-inline: 0.35rem;
+		margin-block: -0.4rem;
+		margin-inline: -0.35rem;
+	}
+	/* Fingertip floor for every control, settings chrome included. */
+	[data-testid="settings-dialog"] button,
+	[data-testid="settings-dialog"] [role="switch"],
+	[data-testid="settings-dialog"] [role="tab"] {
+		min-height: 2.25rem;
+	}
+	[data-testid="settings-dialog"] [role="switch"] {
+		min-width: 2.25rem;
+	}
+	/* Other dialogs (setup, new chat, confirm) fit the screen too. */
+	[role="dialog"][aria-modal="true"]:not([data-testid="settings-dialog"]) {
+		max-width: calc(100vw - 1rem);
+		max-height: calc(100dvh - 1rem);
+	}
+}
