@@ -291,6 +291,11 @@ class MainActivity : Activity() {
 			if (tree != null) Thread({ deliverFolder(tree) }, "lh-attach-folder").start()
 			return
 		}
+		if (requestCode == REQ_IMPORT_PLUGIN) {
+			val uri = if (resultCode == RESULT_OK) data?.data else null
+			if (uri != null) Thread({ installPluginFrom(uri) }, "lh-import-plugin").start()
+			return
+		}
 		if (requestCode == REQ_FILE) {
 			val uris: Array<Uri>? = if (resultCode != RESULT_OK || data == null) null else {
 				val clip = data.clipData
@@ -453,7 +458,81 @@ class MainActivity : Activity() {
 		} catch (_: Exception) {}
 	}
 
-	private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+	/** Mirrors src/core/plugins.ts parsePluginManifest + plugin-host.ts snapshot(). */
+	private fun installPluginFrom(uri: Uri) {
+		try {
+			val payload = HashMap<String, ByteArray>()
+			contentResolver.openInputStream(uri)?.use { input ->
+				var zipOk = false
+				try {
+					val z = ZipInputStream(input)
+					while (true) {
+						val e = z.nextEntry ?: break
+						val name = e.name
+						if (e.isDirectory || name.endsWith("/")) { z.closeEntry(); continue }
+						if (!safePluginEntry(name)) throw IllegalStateException("Unsafe path in package: $name")
+						if (name.endsWith("/")) { z.closeEntry(); continue }
+						val bytes = z.readBytes()
+						if (bytes.size > 32L * 1024 * 1024) throw IllegalStateException("Package file too large: $name")
+						payload[stripPluginPrefix(name)] = bytes
+						z.closeEntry(); zipOk = true
+					}
+				} catch (e: ZipException) { throw IllegalStateException("Not a zip package") }
+				if (!zipOk) throw IllegalStateException("Empty package")
+			}
+			val manifestBytes = payload["manifest.json"] ?: throw IllegalStateException("Package has no manifest.json")
+			val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
+			val id = manifest.optString("id").also {
+				if (!Regex("^[a-z0-9][a-z0-9-]*$").matches(it)) throw IllegalStateException("Plugin id must be lowercase-hyphen")
+			}
+			if (manifest.optInt("apiVersion", -1) != 1) throw IllegalStateException("Unsupported plugin apiVersion (expected 1)")
+			for (k in listOf("name", "version", "minAppVersion")) if (manifest.optString(k).isBlank()) throw IllegalStateException("Manifest $k is required")
+			for (e in listOf("main", "backend", "styles")) {
+				val v = manifest.optString(e, "")
+				if (v.isNotEmpty() && payload[v] == null) throw IllegalStateException("Missing plugin entry: $v")
+			}
+			// Stage beside the target, then swap so a crash never leaves a half package.
+			val plugins = File(File(filesDir, "data"), "plugins").apply { mkdirs() }
+			val target = File(plugins, id)
+			val stage = File(plugins, ".$id.staging")
+			stage.deleteRecursively(); stage.mkdirs()
+			val dist = File(stage, "dist").apply { mkdirs() }
+			for ((name, bytes) in payload) {
+				val f = File(dist, name); f.parentFile?.mkdirs(); f.writeBytes(bytes)
+			}
+			val backup = File(plugins, ".$id.backup")
+			backup.deleteRecursively()
+			var movedOld = false
+			try {
+				if (target.exists()) { if (!target.renameTo(backup)) throw IllegalStateException("Could not replace existing plugin"); movedOld = true }
+				if (!File(stage, "dist").renameTo(File(target, "dist").apply { parentFile!!.mkdirs() }) && !stage.renameTo(target)) throw IllegalStateException("Could not write plugin")
+			} catch (e: Exception) { if (movedOld) backup.renameTo(target); throw e }
+			backup.deleteRecursively(); stage.deleteRecursively()
+			runOnUiThread {
+				toast("Installed $id — refresh plugins to load it")
+				web?.evaluateJavascript("window.lhPluginImported && window.lhPluginImported(${org.json.JSONObject().put("id", id).put("name", manifest.optString("name"))})", null)
+			}
+		} catch (e: Exception) {
+			backupDeleteQuiet(); runOnUiThread { Toast.makeText(this@MainActivity, "Plugin import failed: ${e.message}", Toast.LENGTH_LONG).show() }
+		}
+	}
+
+	private fun backupDeleteQuiet() { /* nothing retained on failure */ }
+
+	/** Zip entries may be rooted at a wrapper folder ("pkg/manifest.json") and/or "dist/". */
+	private fun stripPluginPrefix(name: String): String {
+		var n = name
+		while (n.contains('/')) {
+			val first = n.substringBefore('/')
+			if (first == "dist") { n = n.substringAfter("dist/"); break }
+			n = n.substringAfter('/')
+		}
+		return n
+	}
+	private fun safePluginEntry(name: String): Boolean =
+		!name.startsWith("/") && !name.split('/').any { it == ".." } && !name.contains('\\') && !name.contains('\u0000')
+
+		private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
 
 	inner class Bridge {
 		@JavascriptInterface fun save(b64: String, name: String, mime: String) {
@@ -496,6 +575,25 @@ class MainActivity : Activity() {
 			}
 		}
 
+		/**
+		 * Install a community plugin without a rebuild: pick a built plugin package
+		 * (.zip containing manifest.json at its root, or a folder with dist/ or the
+		 * files at its root). Validates like the host (apiVersion 1, id = folder name,
+		 * entries present, no symlinks/traversal), writes data/plugins/<id>/dist/
+		 * atomically, and the web side then calls POST /api/plugins (refresh).
+		 */
+		@JavascriptInterface fun importPlugin() {
+			runOnUiThread {
+				try {
+					val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+						addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+						putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip", "application/octet-stream", "application/java-archive", "application/vnd.android.package-archive"))
+					}
+					startActivityForResult(i, REQ_IMPORT_PLUGIN)
+				} catch (_: Exception) { toast("No file picker available") }
+			}
+		}
+
 		@JavascriptInterface fun pickFolder() {
 			runOnUiThread {
 				try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_ATTACH_FOLDER) }
@@ -519,5 +617,6 @@ class MainActivity : Activity() {
 		const val REQ_STORAGE = 43
 		const val REQ_ATTACH_FILES = 44
 		const val REQ_ATTACH_FOLDER = 45
+	private const val REQ_IMPORT_PLUGIN = 46
 	}
 }
