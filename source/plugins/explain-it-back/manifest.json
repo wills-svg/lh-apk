@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "explain-it-back",
+  "name": "Explain It Back",
+  "version": "0.1.0",
+  "minAppVersion": "0.4.1",
+  "description": "Explain a lesson in your own words; graded against the knowledge graph, proposition by proposition, and scheduled with FSRS-6. Grading uses your configured model and may incur cost.",
+  "main": "main.js",
+  "backend": "backend.cjs",
+  "styles": "styles.css"
+}

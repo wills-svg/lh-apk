@@ -1,0 +1,14 @@
+{
+  "name": "@learnharness/explain-it-back",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Feynman-style explanation checks graded against the knowledge graph for LearnHarness.",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

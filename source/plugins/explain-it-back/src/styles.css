@@ -1,0 +1,27 @@
+.eib-root { color: var(--foreground, inherit); font-size: 14px; line-height: 1.5; padding: 16px; max-width: 820px; margin: 0 auto; }
+.eib-root .eib-panel { border: 1px solid var(--border, #8885); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+.eib-root .eib-heading { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted-foreground, #888); margin: 0 0 10px; font-weight: 600; }
+.eib-root .eib-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.eib-root .eib-button, .eib-root .eib-picker { display: inline-flex; }
+.eib-root .eib-input { display: block; width: 100%; border: 1px solid var(--border, #8886); border-radius: 6px; padding: 8px 10px; background: var(--background, transparent); color: inherit; font: inherit; margin-top: 8px; }
+.eib-root textarea.eib-input { min-height: 150px; resize: vertical; }
+.eib-root .eib-label { display: block; font-weight: 600; font-size: 12px; margin-bottom: 5px; }
+.eib-root .eib-muted { color: var(--muted-foreground, #888); font-size: 12px; }
+.eib-root .eib-error { color: var(--destructive, #dc5555); white-space: pre-wrap; overflow-wrap: anywhere; }
+.eib-root .eib-error:empty { display: none; }
+.eib-root .eib-markdown { overflow-wrap: anywhere; min-width: 0; }
+.eib-root .eib-markdown > :first-child { margin-top: 0; } .eib-root .eib-markdown > :last-child { margin-bottom: 0; }
+.eib-root .eib-feedback { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border, #8884); }
+.eib-root .eib-mine { margin: 8px 0 12px; }
+.eib-root .eib-mine summary { cursor: pointer; font-size: 12px; }
+.eib-root .eib-verdicts { margin: 10px 0 0; display: grid; gap: 6px; }
+.eib-root .eib-verdict { display: grid; grid-template-columns: 72px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border, #8883); }
+.eib-root .eib-verdict dt { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.eib-root .eib-verdict dd { margin: 0; }
+.eib-root .eib-covered dt { color: var(--muted-foreground, #888); }
+.eib-root .eib-partial dt { color: var(--muted-foreground, #888); }
+.eib-root .eib-missing dt, .eib-root .eib-wrong dt { color: var(--destructive, #dc5555); }
+.eib-root .eib-history { display: grid; gap: 4px; }
+.eib-root .eib-attempt { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.eib-root .eib-spacer { flex: 1; }
+.eib-root [hidden] { display: none !important; }
