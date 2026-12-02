@@ -46,8 +46,6 @@ class MainActivity : Activity() {
 
 	private var fileCallback: ValueCallback<Array<Uri>>? = null
 	private var pendingPermission: PermissionRequest? = null
-	private val injectCss by lazy { assets.open("mobile.css").bufferedReader().use { it.readText() } }
-	private val injectJs by lazy { assets.open("mobile.js").bufferedReader().use { it.readText() } }
 
 	private val spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 	private var spin = 0
@@ -204,11 +202,6 @@ class MainActivity : Activity() {
 		if (loadedPort != port) { loadedPort = port; w.loadUrl("http://127.0.0.1:$port/") }
 	}
 
-	private fun inject(v: WebView) {
-		val css = JSONObject.quote(injectCss)
-		v.evaluateJavascript("(function(c){var s=document.getElementById('lh-mobile');if(!s){s=document.createElement('style');s.id='lh-mobile';(document.head||document.documentElement).appendChild(s);}if(s.textContent!==c)s.textContent=c;})($css);", null)
-		v.evaluateJavascript(injectJs, null)
-	}
 
 	private inner class Client : WebViewClient() {
 		override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -219,9 +212,13 @@ class MainActivity : Activity() {
 			}
 			return true
 		}
-		override fun onPageCommitVisible(view: WebView, url: String?) { inject(view) }
+		// The injected CSS/JS layer is retired: the web UI now closes the phone
+		// sidebar itself (UA marker) and states the session surface's height, and
+		// Chromium verification at 392x830 passes 5/5 without any injection. An
+		// injected style tag on a loading page was also able to leave the session
+		// surface unconstrained, which costs the transcript its scroll box.
+		override fun onPageCommitVisible(view: WebView, url: String?) { }
 		override fun onPageFinished(view: WebView, url: String?) {
-			inject(view)
 			view.postDelayed({ reveal() }, 120)
 		}
 		override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail?): Boolean {
