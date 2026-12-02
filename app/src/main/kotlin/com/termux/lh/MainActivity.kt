@@ -17,6 +17,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.provider.DocumentsContract
 import android.util.Base64
 import android.util.TypedValue
 import android.view.Gravity
@@ -26,6 +28,7 @@ import android.webkit.*
 import android.widget.*
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : Activity() {
 	private val BG = Color.parseColor("#141414")
@@ -46,6 +49,7 @@ class MainActivity : Activity() {
 
 	private var fileCallback: ValueCallback<Array<Uri>>? = null
 	private var pendingPermission: PermissionRequest? = null
+	@Volatile private var attachCopying = false
 
 	private val spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 	private var spin = 0
@@ -273,6 +277,20 @@ class MainActivity : Activity() {
 
 	@Deprecated("platform API")
 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+		if (requestCode == REQ_ATTACH_FILES) {
+			val uris: List<Uri> = when {
+				resultCode != RESULT_OK || data == null -> emptyList()
+				else -> data.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } }
+					?: data.data?.let { listOf(it) } ?: emptyList()
+			}
+			if (uris.isNotEmpty()) Thread({ deliverAttachments(uris) }, "lh-attach").start()
+			return
+		}
+		if (requestCode == REQ_ATTACH_FOLDER) {
+			val tree = if (resultCode == RESULT_OK) data?.data else null
+			if (tree != null) Thread({ deliverFolder(tree) }, "lh-attach-folder").start()
+			return
+		}
 		if (requestCode == REQ_FILE) {
 			val uris: Array<Uri>? = if (resultCode != RESULT_OK || data == null) null else {
 				val clip = data.clipData
@@ -315,6 +333,120 @@ class MainActivity : Activity() {
 
 	private val renderEngine by lazy { RenderEngine(this) }
 
+	// ── attachments (the composer's paperclip) ──────────────────────────
+	//
+	// The web UI attaches files by PATH: the agent reads the file itself, it
+	// never uploads bytes. Electron supplies window.lh.getPathForFile, but an
+	// Android File from a picker has no filesystem path, so on a phone the
+	// paperclip was permanently disabled. The fix is to copy each chosen
+	// document into app-private storage (which the bundled Node runs as and
+	// can read) and hand the page those real paths.
+
+	private fun attachmentsDir() = File(filesDir, "attachments").apply { mkdirs() }
+
+	private fun displayName(uri: Uri): String {
+		var name: String? = null
+		try {
+			contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+				if (c.moveToFirst()) name = c.getString(0)
+			}
+		} catch (_: Exception) {}
+		var out = (name ?: uri.lastPathSegment ?: "file").substringAfterLast('/').ifBlank { "file" }
+		// A provider may return a bare name; the agent infers type from the
+		// extension, so add one from the MIME type when it is missing.
+		if (!out.contains('.')) {
+			val ext = try { MimeTypeMap.getSingleton().getExtensionFromMimeType(contentResolver.getType(uri)) } catch (_: Exception) { null }
+			if (!ext.isNullOrBlank()) out = "$out.$ext"
+		}
+		return out
+	}
+
+	private fun uniqueFile(dir: File, name: String): File {
+		val safe = name.replace(Regex("[\\/:*?\"<>|\u0000]"), "_").take(160).ifBlank { "file" }
+		var target = File(dir, safe)
+		val dot = safe.lastIndexOf('.')
+		val stem = if (dot > 0) safe.substring(0, dot) else safe
+		val ext = if (dot > 0) safe.substring(dot) else ""
+		var n = 1
+		while (target.exists()) target = File(dir, "$stem (${n++})$ext")
+		return target
+	}
+
+	private fun copyToAttachments(uri: Uri): File? {
+		return try {
+			val target = uniqueFile(attachmentsDir(), displayName(uri))
+			contentResolver.openInputStream(uri)?.use { input ->
+				FileOutputStream(target).use { out -> input.copyTo(out) }
+			} ?: return null
+			target
+		} catch (_: Exception) { null }
+	}
+
+	/** Copy the picked documents, then hand the page their absolute paths. */
+	private fun deliverAttachments(uris: List<Uri>) {
+		if (attachCopying) return
+		attachCopying = true
+		try {
+			val paths = ArrayList<String>()
+			for (uri in uris) copyToAttachments(uri)?.let { paths.add(it.absolutePath) }
+			if (paths.isEmpty()) { toast("Could not read the selected file"); return }
+			val json = org.json.JSONArray(paths).toString()
+			runOnUiThread { web?.evaluateJavascript("window.lhInsertAttachments && window.lhInsertAttachments($json)", null) }
+		} finally { attachCopying = false }
+	}
+
+	/** Copy a whole picked tree into attachments/<folder>/ and hand back its path. */
+	private fun deliverFolder(tree: Uri) {
+		if (attachCopying) return
+		attachCopying = true
+		try {
+			val root = uniqueFile(attachmentsDir(), displayName(tree).ifBlank { "folder" }).apply { mkdirs() }
+			val docId = try { DocumentsContract.getTreeDocumentId(tree) } catch (_: Exception) { null }
+			if (docId != null) copyTree(tree, docId, root, LongArray(1) { 80L * 1024 * 1024 })
+			runOnUiThread { web?.evaluateJavascript("window.lhInsertAttachments(${org.json.JSONArray(listOf(root.absolutePath))})", null) }
+		} catch (e: Exception) { toast("Could not read the selected folder") }
+		finally { attachCopying = false }
+	}
+
+	private fun copyTree(tree: Uri, docId: String, dir: File, budget: LongArray) {
+		if (budget[0] <= 0) return
+		val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+		try {
+			contentResolver.query(children, arrayOf(
+				DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+				DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+				DocumentsContract.Document.COLUMN_MIME_TYPE,
+			), null, null, null)?.use { c ->
+				while (c.moveToNext()) {
+					if (budget[0] <= 0) return
+					val id = c.getString(0) ?: continue
+					val name = c.getString(1) ?: continue
+					val mime = c.getString(2)
+					if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+						val sub = File(dir, name.replace(Regex("[\\/:*?\"<>|\u0000]"), "_")).apply { mkdirs() }
+						copyTree(tree, id, sub, budget)
+					} else {
+						val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+						val out = uniqueFile(dir, name)
+						try {
+							contentResolver.openInputStream(uri)?.use { input ->
+								FileOutputStream(out).use { o ->
+									val buf = ByteArray(1 shl 16)
+									while (budget[0] > 0) {
+										val n = input.read(buf); if (n < 0) break
+										o.write(buf, 0, n); budget[0] -= n
+									}
+								}
+							}
+						} catch (_: Exception) { out.delete() }
+					}
+				}
+			}
+		} catch (_: Exception) {}
+	}
+
+	private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+
 	inner class Bridge {
 		@JavascriptInterface fun save(b64: String, name: String, mime: String) {
 			try {
@@ -341,6 +473,27 @@ class MainActivity : Activity() {
 		@JavascriptInterface fun fail(msg: String) {
 			runOnUiThread { Toast.makeText(this@MainActivity, "Download failed: $msg", Toast.LENGTH_LONG).show() }
 		}
+
+		/** Composer paperclip: pick documents, copy them in, return their paths. */
+		@JavascriptInterface fun pickFiles() {
+			runOnUiThread {
+				try {
+					val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+						addCategory(Intent.CATEGORY_OPENABLE)
+						type = "*/*"
+						putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+					}
+					startActivityForResult(i, REQ_ATTACH_FILES)
+				} catch (_: Exception) { toast("No file picker available") }
+			}
+		}
+
+		@JavascriptInterface fun pickFolder() {
+			runOnUiThread {
+				try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_ATTACH_FOLDER) }
+				catch (_: Exception) { toast("No folder picker available") }
+			}
+		}
 	}
 
 	@Deprecated("platform API")
@@ -356,5 +509,7 @@ class MainActivity : Activity() {
 		const val REQ_FILE = 41
 		const val REQ_MIC = 42
 		const val REQ_STORAGE = 43
+		const val REQ_ATTACH_FILES = 44
+		const val REQ_ATTACH_FOLDER = 45
 	}
 }
