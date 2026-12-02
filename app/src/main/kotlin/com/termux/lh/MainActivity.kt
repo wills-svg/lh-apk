@@ -25,6 +25,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.*
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipException
 import android.widget.*
 import org.json.JSONObject
 import java.io.File
@@ -461,9 +463,9 @@ class MainActivity : Activity() {
 	/** Mirrors src/core/plugins.ts parsePluginManifest + plugin-host.ts snapshot(). */
 	private fun installPluginFrom(uri: Uri) {
 		try {
-			val payload = HashMap<String, ByteArray>()
+			val raw = HashMap<String, ByteArray>()
 			contentResolver.openInputStream(uri)?.use { input ->
-				var zipOk = false
+				var entries = 0
 				try {
 					val z = ZipInputStream(input)
 					while (true) {
@@ -471,20 +473,28 @@ class MainActivity : Activity() {
 						val name = e.name
 						if (e.isDirectory || name.endsWith("/")) { z.closeEntry(); continue }
 						if (!safePluginEntry(name)) throw IllegalStateException("Unsafe path in package: $name")
-						if (name.endsWith("/")) { z.closeEntry(); continue }
 						val bytes = z.readBytes()
 						if (bytes.size > 32L * 1024 * 1024) throw IllegalStateException("Package file too large: $name")
-						payload[stripPluginPrefix(name)] = bytes
-						z.closeEntry(); zipOk = true
+						raw[name] = bytes; entries++; z.closeEntry()
 					}
-				} catch (e: ZipException) { throw IllegalStateException("Not a zip package") }
-				if (!zipOk) throw IllegalStateException("Empty package")
+				} catch (_: ZipException) { throw IllegalStateException("Not a zip package") }
+				if (entries == 0) throw IllegalStateException("Empty package")
 			}
-			val manifestBytes = payload["manifest.json"] ?: throw IllegalStateException("Package has no manifest.json")
-			val manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
-			val id = manifest.optString("id").also {
-				if (!Regex("^[a-z0-9][a-z0-9-]*$").matches(it)) throw IllegalStateException("Plugin id must be lowercase-hyphen")
+			// Entries may sit under a wrapper folder and/or dist/: derive one prefix from manifest.json.
+			val manifestKey = raw.keys.firstOrNull { it == "manifest.json" || it.endsWith("/manifest.json") }
+				?: throw IllegalStateException("Package has no manifest.json")
+			var prefix = manifestKey.removeSuffix("manifest.json")
+			if (!raw.containsKey(prefix + "main.js") && raw.containsKey("dist/main.js")) prefix = "dist/"
+			val payload = HashMap<String, ByteArray>()
+			for ((name, bytes) in raw) {
+				if (!name.startsWith(prefix)) continue
+				val rel = name.substring(prefix.length)
+				if (rel.isBlank() || rel == "data" || rel.startsWith("data/")) continue
+				payload[rel] = bytes
 			}
+			val manifest = JSONObject(String(payload["manifest.json"] ?: throw IllegalStateException("Package has no manifest.json"), Charsets.UTF_8))
+			val id = manifest.optString("id")
+			if (!Regex("^[a-z0-9][a-z0-9-]*$").matches(id)) throw IllegalStateException("Plugin id must be lowercase-hyphen")
 			if (manifest.optInt("apiVersion", -1) != 1) throw IllegalStateException("Unsupported plugin apiVersion (expected 1)")
 			for (k in listOf("name", "version", "minAppVersion")) if (manifest.optString(k).isBlank()) throw IllegalStateException("Manifest $k is required")
 			for (e in listOf("main", "backend", "styles")) {
@@ -495,44 +505,27 @@ class MainActivity : Activity() {
 			val plugins = File(File(filesDir, "data"), "plugins").apply { mkdirs() }
 			val target = File(plugins, id)
 			val stage = File(plugins, ".$id.staging")
-			stage.deleteRecursively(); stage.mkdirs()
-			val dist = File(stage, "dist").apply { mkdirs() }
-			for ((name, bytes) in payload) {
-				val f = File(dist, name); f.parentFile?.mkdirs(); f.writeBytes(bytes)
-			}
+			stage.deleteRecursively(); File(stage, "dist").apply { mkdirs() }
+			for ((name, bytes) in payload) { val f = File(File(stage, "dist"), name); f.parentFile?.mkdirs(); f.writeBytes(bytes) }
 			val backup = File(plugins, ".$id.backup")
 			backup.deleteRecursively()
 			var movedOld = false
 			try {
 				if (target.exists()) { if (!target.renameTo(backup)) throw IllegalStateException("Could not replace existing plugin"); movedOld = true }
-				if (!File(stage, "dist").renameTo(File(target, "dist").apply { parentFile!!.mkdirs() }) && !stage.renameTo(target)) throw IllegalStateException("Could not write plugin")
+				target.mkdirs()
+				if (!File(stage, "dist").renameTo(File(target, "dist"))) throw IllegalStateException("Could not write plugin")
 			} catch (e: Exception) { if (movedOld) backup.renameTo(target); throw e }
 			backup.deleteRecursively(); stage.deleteRecursively()
 			runOnUiThread {
-				toast("Installed $id — refresh plugins to load it")
-				web?.evaluateJavascript("window.lhPluginImported && window.lhPluginImported(${org.json.JSONObject().put("id", id).put("name", manifest.optString("name"))})", null)
+				toast("Installed ${manifest.optString("name", id)} — refreshing plugins")
+				web?.evaluateJavascript("window.lhPluginImported && window.lhPluginImported(${JSONObject().put("id", id).put("name", manifest.optString("name", id))})", null)
 			}
-		} catch (e: Exception) {
-			backupDeleteQuiet(); runOnUiThread { Toast.makeText(this@MainActivity, "Plugin import failed: ${e.message}", Toast.LENGTH_LONG).show() }
-		}
-	}
-
-	private fun backupDeleteQuiet() { /* nothing retained on failure */ }
-
-	/** Zip entries may be rooted at a wrapper folder ("pkg/manifest.json") and/or "dist/". */
-	private fun stripPluginPrefix(name: String): String {
-		var n = name
-		while (n.contains('/')) {
-			val first = n.substringBefore('/')
-			if (first == "dist") { n = n.substringAfter("dist/"); break }
-			n = n.substringAfter('/')
-		}
-		return n
+		} catch (e: Exception) { runOnUiThread { Toast.makeText(this@MainActivity, "Plugin import failed: ${e.message}", Toast.LENGTH_LONG).show() } }
 	}
 	private fun safePluginEntry(name: String): Boolean =
 		!name.startsWith("/") && !name.split('/').any { it == ".." } && !name.contains('\\') && !name.contains('\u0000')
 
-		private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+	private fun toast(msg: String) = runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
 
 	inner class Bridge {
 		@JavascriptInterface fun save(b64: String, name: String, mime: String) {
