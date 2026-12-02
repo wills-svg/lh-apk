@@ -20,6 +20,7 @@
  */
 
 import { SEARCH_ENGINES, type SearchEngineId, type SearchHit, type SearchProvider, type SearchStatus } from "../core/search.ts";
+import { QoderClient, unwrapRedirects } from "./qoder.ts";
 import { keyValue } from "./keys.ts";
 import { effectiveSettings } from "./stores.ts";
 
@@ -201,6 +202,21 @@ export function firecrawlProvider(apiKey: string, fetchFn: FetchLike = fetch): S
 
 /** Hosted search only, adapted from chiranjivsethi's PR #81 (a216fa8).
  *  No local model URL, model registration, or provider-backed page fetch. */
+/** Qoder — Google-backed web search through a logged-in Qoder account
+ *  (free on zero credits). `apiKey` is the personal access token; the
+ *  adapter exchanges it for a job token and signs each request (see qoder.ts). */
+export function qoderProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
+	const client = new QoderClient({ pat: apiKey, fetchFn });
+	return {
+		id: "qoder",
+		async search(query, count) {
+			const hits = await client.search(query);
+			await unwrapRedirects(hits, fetchFn);
+			return hits.slice(0, count).map((h) => ({ title: h.title, url: h.url, snippet: h.snippet }));
+		},
+	};
+}
+
 /** 4get (fourget) — a keyless metasearch front end. `apiKey` here is an
  *  optional instance URL (FOURGET_URL); when absent the public instances are
  *  tried in order. Response: { web: [{ title, url, description }] }. */
@@ -430,7 +446,7 @@ export function resolveSearchEngineFor(
 	return {
 		available: false,
 		engine: null,
-		reason: "no search engine configured — set a Tavily, Brave, Exa, Firecrawl, or Ollama search API key, or choose a keyless engine (4get, degoog, DuckDuckGo, SearXNG)",
+		reason: "no search engine configured — set a Tavily, Brave, Exa, Firecrawl, Ollama, or Qoder search API key, or choose a keyless engine (4get, degoog, DuckDuckGo, SearXNG)",
 		key: null,
 	};
 }
@@ -469,6 +485,8 @@ export function searchProvider(): SearchProvider | null {
 			return key ? firecrawlProvider(key) : null;
 		case "ollama":
 			return key ? ollamaProvider(key) : null;
+		case "qoder":
+			return key ? qoderProvider(key) : null;
 		// Keyless engines: `key` is an optional instance URL override.
 		case "4get":
 			return fourgetProvider(key);

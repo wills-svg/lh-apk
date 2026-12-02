@@ -43,6 +43,12 @@ export const AUTH_KEYS: readonly AuthKeyInfo[] = [
 		docsUrl: "https://app.tavily.com/",
 	},
 	{
+		id: "QODER_API_KEY",
+		label: "Qoder",
+		description: "Web search (Google-backed) and page fetch through your Qoder account — free on a zero-credit account. Paste a personal access token (starts with pt-).",
+		docsUrl: "https://qoder.com/account/integrations",
+	},
+	{
 		id: "BRAVE_API_KEY",
 		label: "Brave Search",
 		description: "Web-search engine for the researcher sub-agent — the alternative to Tavily. Setting the key activates it.",
@@ -232,6 +238,10 @@ export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 			return value.startsWith("tvly-")
 				? nonEmpty(20)
 				: { ok: false, error: `${id} must start with "tvly-" (Tavily's key format)` };
+		case "QODER_API_KEY":
+			return value.startsWith("pt-")
+				? nonEmpty(20)
+				: { ok: false, error: `${id} must start with "pt-" (a Qoder personal access token)` };
 		case "BRAVE_API_KEY":
 			// No public format — a length floor + paste hygiene only.
 			return nonEmpty(20);

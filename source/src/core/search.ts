@@ -42,6 +42,8 @@ export const SEARCH_ENGINES = [
 	{ id: "exa", label: "Exa", envVar: "EXA_API_KEY", keyless: false },
 	{ id: "firecrawl", label: "Firecrawl", envVar: "FIRECRAWL_API_KEY", keyless: false },
 	{ id: "ollama", label: "Ollama", envVar: "OLLAMA_API_KEY", keyless: false },
+	// Qoder: the key is a personal access token (pt-…) from qoder.com/account/integrations.
+	{ id: "qoder", label: "Qoder", envVar: "QODER_API_KEY", keyless: false },
 	{ id: "4get", label: "4get (keyless)", envVar: "FOURGET_URL", keyless: true },
 	{ id: "searxng", label: "SearXNG (keyless)", envVar: "SEARXNG_BASE_URL", keyless: true },
 	{ id: "degoog", label: "degoog (keyless)", envVar: "DEGOOG_URL", keyless: true },

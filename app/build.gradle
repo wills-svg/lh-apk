@@ -52,4 +52,8 @@ dependencies {
 	def coreVersion = '1.13.1'
 	implementation "androidx.activity:activity-ktx:$activityVersion"
 	implementation "androidx.core:core-ktx:$coreVersion"
+	// AndroidX pulls kotlinx-coroutines 1.6.4 transitively; align it with the
+	// Kotlin toolchain's line so every artifact resolves from the same repos.
+	implementation platform("org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.9.0")
+	implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android"
 }
