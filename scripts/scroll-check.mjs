@@ -22,6 +22,8 @@ const STANDALONE = process.env.STANDALONE || ".next/standalone";
 const DATA = join(process.cwd(), ".scroll-data");
 
 const { readFileSync } = await import("node:fs");
+// The APK's injected UI layer is retired; the app's own CSS owns phone layout.
+// INJECT stays only as a label so old logs remain readable.
 const INJECT = process.env.INJECT === "1";
 const results = [];
 const log = (...a) => console.log(...a);
@@ -319,20 +321,42 @@ async function transcriptState(page) {
 		check("transcript scrolls while the quiz is open", after > mid + 20, `scrollTop ${mid} → ${after} (drag ${startY}→${endY})`);
 	}
 
-	/* ── 3. the settings sheet must fit a phone screen ──────────────── */
+	/* ── 3. the drawer must OVERLAY, not squeeze, at phone width ──────
+	   Every earlier run closed the drawer first, so it never saw the bug the
+	   phone actually shows: an inline 18rem column at 392px squeezes the
+	   lesson and overflows the document, which widens the layout viewport and
+	   makes every 100vw surface (the settings sheet) lay out too wide. */
 	await page.goto(base + "/chat/chat_scrolltest_0001", { waitUntil: "domcontentloaded" });
-	await page.waitForFunction(() => document.querySelector('[data-testid="settings-entry"]') || document.querySelector('button[aria-label="Settings"]'), null, { timeout: 30_000 }).catch(() => {});
+	await page.waitForFunction(() => document.querySelector('aside.sidebar-motion'), null, { timeout: 30_000 });
 	await applyInjection(page);
-	const opened = await page.evaluate(() => {
-		const entry = document.querySelector('[data-testid="settings-entry"]') || document.querySelector('button[aria-label="Settings"]');
-		if (!entry) {
-			// The drawer is closed by design; open it to reach settings.
-			const openBtn = document.querySelector('button[aria-label="Open sidebar"]');
-			if (openBtn) openBtn.click();
-		}
-		return true;
+	// Force the drawer OPEN, exactly as the user leaves it.
+	await page.evaluate(() => {
+		const openBtn = document.querySelector('button[aria-label="Open sidebar"]');
+		if (openBtn) openBtn.click();
 	});
-	await page.waitForTimeout(700);
+	await page.waitForTimeout(800);
+	const drawerOpen = await page.evaluate(() => {
+		const a = document.querySelector('aside.sidebar-motion');
+		const main = document.querySelector('aside.sidebar-motion + main, [data-session-surface]');
+		const r = a ? a.getBoundingClientRect() : null;
+		const cs = a ? getComputedStyle(a) : null;
+		return {
+			present: !!a,
+			width: r ? Math.round(r.width) : 0,
+			position: cs ? cs.position : null,
+			docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+			mainWidth: main ? Math.round(main.getBoundingClientRect().width) : 0,
+			winW: window.innerWidth,
+		};
+	});
+	log("drawer open:", JSON.stringify(drawerOpen));
+	check("open drawer floats over the page", drawerOpen.position === "fixed", `position=${drawerOpen.position}`);
+	check("open drawer does not overflow the document", drawerOpen.docOverflow <= 1, `scrollWidth - innerWidth = ${drawerOpen.docOverflow}px`);
+	check("open drawer leaves the content full width", drawerOpen.mainWidth >= drawerOpen.winW - 2, `main ${drawerOpen.mainWidth}px of ${drawerOpen.winW}px`);
+
+	/* ── 4. the settings sheet must fit a phone screen ──────────────── */
+	// Opened with the drawer still open: the settings entry lives in it, and
+	// the sheet must fill the screen regardless of the drawer state.
 	await page.evaluate(() => {
 		const entry = document.querySelector('[data-testid="settings-entry"]') || document.querySelector('button[aria-label="Settings"]');
 		if (entry) entry.click();

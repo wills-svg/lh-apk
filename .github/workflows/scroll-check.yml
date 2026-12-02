@@ -1,9 +1,16 @@
 name: scroll-check
 
-# Touch scrolling must be verified in Chromium — Android's WebView engine.
-# A pass in Firefox does not transfer: that is exactly how a broken transcript
-# shipped. This boots the real standalone server and drives real touch input
-# with Playwright, measuring scrollTop before and after each gesture.
+# Touch scrolling and phone layout must be verified in Chromium — Android's
+# WebView engine. A pass in Firefox does not transfer: that is exactly how a
+# broken transcript shipped. This boots the real standalone server and drives
+# real touch input with Playwright, measuring scrollTop before and after each
+# gesture.
+#
+# The APK no longer injects mobile.css/mobile.js: the app's own CSS owns the
+# phone drawer (overlay, not an inline squeeze) and the settings sheet. The
+# injected passes were retired with that layer — testing them tested code the
+# phone does not run. This single plain pass is the release gate, and it opens
+# the drawer on purpose because that is the state the phone bug appeared in.
 
 on:
   workflow_dispatch:
@@ -61,30 +68,11 @@ jobs:
           npm install --no-audit --no-fund playwright@1.49.1
           npx playwright install --with-deps chromium
 
-      # Two passes: the plain app, then the app with the APK's injected
-      # mobile.css / mobile.js. The plain pass proves the layout; the injected
-      # pass proves the layer the phone actually runs.
-      - name: Touch-scroll checks — plain app
+      # The release gate: the real app, no injection, drawer open, phone
+      # viewport, real touch input.
+      - name: Touch-scroll + phone layout checks
         run: |
           cp -r pack/fixtures .
           node pack/scripts/scroll-check.mjs
-        env:
-          STANDALONE: app/.next/standalone
-
-      # Emulates a WebView without dvh support (Android 10 when WebView was
-      # never updated). The injection must restore a real scroll box.
-      - name: Touch-scroll checks — old WebView (no dvh) + APK injection
-        run: |
-          OLD_DVH=1 INJECT=1 PORT=3997 \
-            MOBILE_CSS="$PWD/fixtures/mobile.css" MOBILE_JS="$PWD/fixtures/mobile.js" \
-            node pack/scripts/scroll-check.mjs
-        env:
-          STANDALONE: app/.next/standalone
-
-      - name: Touch-scroll checks — with APK injection
-        run: |
-          INJECT=1 PORT=3998 \
-            MOBILE_CSS="$PWD/fixtures/mobile.css" MOBILE_JS="$PWD/fixtures/mobile.js" \
-            node pack/scripts/scroll-check.mjs
         env:
           STANDALONE: app/.next/standalone

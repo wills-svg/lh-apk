@@ -184,6 +184,13 @@ class MainActivity : Activity() {
 				javaScriptEnabled = true; domStorageEnabled = true; databaseEnabled = true
 				mediaPlaybackRequiresUserGesture = false; textZoom = 100
 				setSupportZoom(false); builtInZoomControls = false; displayZoomControls = false
+				// Honour <meta name="viewport" content="width=device-width">. Without
+				// this the WebView lays the page out at its legacy ~980px width even
+				// on a 392px screen: the sidebar stays an inline column, the document
+				// overflows horizontally, and every 100vw surface (the settings
+				// sheet) is laid out wider than the screen and clipped.
+				useWideViewPort = true
+				loadWithOverviewMode = false
 				allowFileAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 				cacheMode = WebSettings.LOAD_DEFAULT
 				// The app's own marker. The web UI keys phone behaviour off it
