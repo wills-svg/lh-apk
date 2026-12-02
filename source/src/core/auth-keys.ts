@@ -139,6 +139,7 @@ export const PI_EXTRA_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
 	{ id: "fasfas", envVar: "FASFAS_API_KEY", label: "fasfas" },
 	{ id: "numes", envVar: "NUMES_API_KEY", label: "Numes (free models)" },
 	{ id: "nous", envVar: "NOUS_API_KEY", label: "Nous Research (free models)" },
+	{ id: "twichy", envVar: "TWICHY_API_KEY", label: "Twichy" },
 ];
 
 export const PI_AI_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
