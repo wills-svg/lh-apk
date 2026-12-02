@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity(), Callbacks {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		CrashLog.install(this)
 		window.statusBarColor = Palette.BG
 		window.navigationBarColor = Palette.BG
 		host = FrameLayout(this).apply { setBackgroundColor(Palette.BG); fitsSystemWindows = true }
