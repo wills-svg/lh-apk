@@ -355,6 +355,28 @@ async function transcriptState(page) {
 			`right +${settings.overflowRight}px, bottom +${settings.overflowBottom}px`);
 		check("settings sheet uses the screen", settings.width >= settings.viewportW - 2 && settings.height >= settings.viewportH * 0.9,
 			`${settings.width}x${settings.height} in ${settings.viewportW}x${settings.viewportH}`);
+		// The frame fitting is not enough: the desktop card's inner column can
+		// keep its own height and leave only a strip visible. Assert the parts.
+		const inner = await page.evaluate(() => {
+			const nav = document.querySelector('[data-testid="settings-nav"]');
+			const content = document.querySelector('[data-testid="settings-content"]');
+			const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();
+				return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height),
+					clientH: el.clientHeight, scrollH: el.scrollHeight, overflowY: getComputedStyle(el).overflowY }; };
+			return { nav: box(nav), content: box(content), winH: window.innerHeight,
+				navDirection: nav ? getComputedStyle(nav).flexDirection : null };
+		});
+		log("settings inner:", JSON.stringify(inner));
+		if (inner.content) {
+			check("settings content is on screen", inner.content.top >= 0 && inner.content.bottom <= inner.winH + 1,
+				`content ${inner.content.top}..${inner.content.bottom} in ${inner.winH}`);
+			check("settings content scrolls internally", inner.content.overflowY === "auto" || inner.content.overflowY === "scroll",
+				`overflowY=${inner.content.overflowY}`);
+		}
+		if (inner.nav) {
+			check("settings nav is a horizontal chip row", inner.navDirection === "row" && inner.nav.w > inner.winH * 0.5,
+				`flexDirection=${inner.navDirection} width=${inner.nav.w}`);
+		}
 	} else {
 		check("settings dialog opened", false, "no [data-testid=settings-dialog] — could not reach it");
 	}

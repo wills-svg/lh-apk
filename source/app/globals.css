@@ -760,7 +760,7 @@ body {
    horizontal chip row. Layout and sizing only: no colours, fonts, shadows or
    gradients are introduced, so the app's look is unchanged.
    ───────────────────────────────────────────────────────────────────────── */
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
 	[data-testid="settings-dialog"] {
 		width: 100vw !important;
 		max-width: 100vw !important;
@@ -817,6 +817,14 @@ body {
 	}
 	[data-testid="settings-content"] {
 		width: 100%;
+		/* The sheet owns the height; the content column scrolls inside it.
+		   Without this the desktop card's inner box keeps its own size and
+		   only a strip of it lands on screen. */
+		flex: 1 1 auto !important;
+		min-height: 0 !important;
+		height: auto !important;
+		max-height: none !important;
+		overflow-y: auto !important;
 	}
 	/* Two- and three-column setting grids become one column on a phone. */
 	[data-testid="settings-content"] [class*="grid-cols-2"],
