@@ -363,7 +363,7 @@ async function transcriptState(page) {
 			const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect();
 				return { top: Math.round(r.top), bottom: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height),
 					clientH: el.clientHeight, scrollH: el.scrollHeight, overflowY: getComputedStyle(el).overflowY }; };
-			return { nav: box(nav), content: box(content), winH: window.innerHeight,
+			return { nav: box(nav), content: box(content), winH: window.innerHeight, winW: window.innerWidth,
 				navDirection: nav ? getComputedStyle(nav).flexDirection : null };
 		});
 		log("settings inner:", JSON.stringify(inner));
@@ -374,8 +374,8 @@ async function transcriptState(page) {
 				`overflowY=${inner.content.overflowY}`);
 		}
 		if (inner.nav) {
-			check("settings nav is a horizontal chip row", inner.navDirection === "row" && inner.nav.w > inner.winH * 0.5,
-				`flexDirection=${inner.navDirection} width=${inner.nav.w}`);
+			check("settings nav is a horizontal chip row", inner.navDirection === "row" && inner.nav.w >= inner.winW * 0.9,
+				`flexDirection=${inner.navDirection} width=${inner.nav.w}/${inner.winW}`);
 		}
 	} else {
 		check("settings dialog opened", false, "no [data-testid=settings-dialog] — could not reach it");
