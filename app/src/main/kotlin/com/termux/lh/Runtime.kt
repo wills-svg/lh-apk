@@ -148,6 +148,10 @@ class NodeProcess(private val ctx: Context) {
 			put("OPENSSL_CONF", File(rt, "etc/openssl.cnf").absolutePath)
 			put("SSL_CERT_FILE", File(rt, "etc/cert.pem").absolutePath)
 			put("NODE_EXTRA_CA_CERTS", File(rt, "etc/cert.pem").absolutePath)
+			// Where to find the in-app render engine (the system WebView acting
+			// as LearnHarness's demo verifier). Written by MainActivity once the
+			// loopback port is bound; absent means demos cannot be verified.
+			put("LH_RENDER_URL_FILE", File(ctx.filesDir, "render.url").absolutePath)
 		}
 		val p = pb.start()
 		proc = p

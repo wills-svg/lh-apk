@@ -194,6 +194,14 @@ class MainActivity : Activity() {
 				}
 			}
 			v.addJavascriptInterface(Bridge(), "LHAndroid")
+			// LearnHarness verifies every interactive demo before delivering it.
+			// Desktop uses its Electron window or system Chrome; here the system
+			// WebView is the render engine, served over loopback (RenderEngine).
+			try {
+				val url = renderEngine.start()
+				if (url != null) File(filesDir, "render.url").writeText(url)
+				else File(filesDir, "render.url").delete()
+			} catch (_: Exception) { }
 			v.webViewClient = Client()
 			v.webChromeClient = Chrome()
 			v.setDownloadListener { url, _, disposition, mime, _ -> download(url, disposition, mime) }
@@ -297,6 +305,8 @@ class MainActivity : Activity() {
 			Toast.makeText(this, "Downloading $name", Toast.LENGTH_SHORT).show()
 		} catch (e: Exception) { Toast.makeText(this, "Download failed: ${e.message}", Toast.LENGTH_LONG).show() }
 	}
+
+	private val renderEngine by lazy { RenderEngine(this) }
 
 	inner class Bridge {
 		@JavascriptInterface fun save(b64: String, name: String, mime: String) {

@@ -124,6 +124,51 @@ export function resolveChromeExecutablePath(): string | null {
 	return null;
 }
 
+/**
+ * The in-app render engine (Android). The APK serves the same demo contract
+ * from its own system WebView over loopback: the desktop engine (Electron
+ * helper / system Chrome) does not exist on a phone, so without this every
+ * demo failed with "No render engine available". MainActivity binds the port
+ * and writes the base URL; the path arrives in LH_RENDER_URL_FILE because the
+ * Node process starts before the activity.
+ */
+export function renderEngineUrl(): string | null {
+	const direct = process.env.LH_RENDER_URL?.trim();
+	if (direct) return direct.replace(/\/+$/, "");
+	const file = process.env.LH_RENDER_URL_FILE?.trim();
+	if (!file) return null;
+	try {
+		const url = fs.readFileSync(file, "utf-8").trim();
+		return url.length > 0 ? url.replace(/\/+$/, "") : null;
+	} catch {
+		return null;
+	}
+}
+
+/** POST the demo to the in-app engine. Returns undefined when unreachable. */
+async function runDemoInApp(url: string, html: string, opts: RunDemoOptions): Promise<DemoRunResult | undefined> {
+	try {
+		const res = await fetch(`${url}/render`, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ html, settleMs: opts.settleMs ?? 2000, ...(opts.probe !== undefined ? { probe: opts.probe } : {}) }),
+			signal: AbortSignal.timeout(60_000),
+		});
+		if (!res.ok) return undefined;
+		const body = (await res.json()) as Partial<DemoRunResult>;
+		const consoleErrors = Array.isArray(body.consoleErrors) ? body.consoleErrors : [];
+		const pageErrors = Array.isArray(body.pageErrors) ? body.pageErrors : [];
+		const failedRequests = Array.isArray(body.failedRequests) ? body.failedRequests : [];
+		return {
+			consoleErrors, pageErrors, failedRequests,
+			...(body.probeResult !== undefined ? { probeResult: body.probeResult } : {}),
+			ok: consoleErrors.length === 0 && pageErrors.length === 0 && failedRequests.length === 0,
+		};
+	} catch {
+		return undefined;
+	}
+}
+
 const NO_CHROME_MESSAGE =
 	"No render engine available: the app's own browser helper failed to start and no system Chrome/Chromium was found. " +
 	"Install Google Chrome or set CHROME_PATH to a Chrome executable. " +
@@ -366,6 +411,20 @@ export async function loadIsolatedPage(page: IsolatedPage, html: string): Promis
 // ─── Demo execution ──────────────────────────────────────────────────────────
 
 async function runDemo(html: string, opts: RunDemoOptions = {}): Promise<DemoRunResult> {
+	// The phone verifies in its own WebView (loopback); desktop keeps the
+	// Chromium path unchanged.
+	const inApp = renderEngineUrl();
+	if (inApp) {
+		const result = await runDemoInApp(inApp, html, opts);
+		if (result) return result;
+		// A dead engine must not silently pass a demo: report it as a failure.
+		return {
+			consoleErrors: [],
+			pageErrors: [NO_CHROME_MESSAGE],
+			failedRequests: [],
+			ok: false,
+		};
+	}
 	return withBrowserPage(page => runDemoOnPage(page, html, opts));
 }
 
@@ -708,10 +767,17 @@ export const realHeadless: HeadlessApi = {
 	available() {
 		// The helper binary exists by construction in the packaged app; in dev
 		// it resolves via the electron package. System Chrome widens coverage.
-		return browserServiceBinary() !== null || resolveChromeExecutablePath() !== null;
+		// The Android app's own WebView is a third engine.
+		return renderEngineUrl() !== null
+			|| browserServiceBinary() !== null
+			|| resolveChromeExecutablePath() !== null;
 	},
 	unavailableReason() {
-		return browserServiceBinary() === null && resolveChromeExecutablePath() === null ? NO_CHROME_MESSAGE : null;
+		return renderEngineUrl() === null
+			&& browserServiceBinary() === null
+			&& resolveChromeExecutablePath() === null
+			? NO_CHROME_MESSAGE
+			: null;
 	},
 	runDemo,
 	renderSvg,
