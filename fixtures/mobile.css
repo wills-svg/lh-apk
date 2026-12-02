@@ -3,11 +3,11 @@
    Rule: no new colours, gradients, shadows or fonts — only layout, size and
    spacing, expressed with the app's own CSS variables. */
 @media (max-width: 760px) {
-  /* overflow-x: clip, NOT hidden. `hidden` turns body into a scroll
-     container, which collapses the session surface's flex sizing on the
-     phone and leaves the transcript with no scroll box at all (Chromium-
-     verified). clip clips the same overflow without creating a scroller. */
-  html, body { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+  /* No overflow/height rules on html or body: `overflow-x: hidden` turns body
+     into a scroll container and collapses the session surface's flex sizing
+     (Chromium-verified — the transcript loses its scroll box). The scrollers
+     are sized by the app; the injection only restyles chrome. */
+  html, body { -webkit-tap-highlight-color: transparent; }
 
   /* ── Sidebar → overlay drawer ─────────────────────────────────────
      The app's own Open/Close sidebar buttons keep driving it: closed means
@@ -118,29 +118,6 @@
   [role="dialog"][aria-modal="true"]:not([data-testid="settings-dialog"]) {
     max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem);
   }
-
-  /* ── Touch scrolling (owner report: "scroll is fucked on quiz and chat")
-     ──────────────────────────────────────────────────────────────────────
-     The transcript and the quiz dock are two independent scrollers stacked
-     as siblings. On Android WebView that needs three things the desktop
-     never asked for: momentum, an explicit vertical pan axis, and a
-     decision about where a swipe goes when a scroller is already at its
-     edge. No colour, type or spacing changes — behaviour only. */
-  [data-session-surface] [role="log"],
-  [data-session-surface] [role="log"] > *,
-  [data-dock-scroll-area],
-  [data-dock-viewport] {
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
-  }
-  /* The transcript owns the screen; a swipe must never rubber-band the page
-     behind it. */
-  [data-session-surface] [role="log"] > * { overscroll-behavior-y: contain; }
-  /* The quiz dock hands its overflow BACK to the transcript instead of
-     swallowing it: at the top of the question you keep swiping and the
-     conversation moves (the desktop wheel hand-off, for fingers). */
-  [data-dock-scroll-area] { overscroll-behavior-y: auto; }
-
 
   /* ── THE dvh FALLBACK (root cause of "scroll does nothing") ──────────
      Android 10's WebView (and any build older than Chromium 108) does not
