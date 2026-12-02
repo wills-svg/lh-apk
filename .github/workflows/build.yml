@@ -16,6 +16,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          mkdir -p app/src/main/assets
           cd app/src/main/assets
           version=3.4.2
           # The authenticated release API, not the raw CDN path: runners got an
