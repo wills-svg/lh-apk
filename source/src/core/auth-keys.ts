@@ -66,6 +66,33 @@ export const AUTH_KEYS: readonly AuthKeyInfo[] = [
 		description: "Hosted web search at ollama.com — requires an Ollama API key. Setting it activates search, not local models.",
 		docsUrl: "https://ollama.com/settings/keys",
 	},
+	// Keyless search engines: these are OPTIONAL instance URLs, not keys.
+	// Leaving one blank uses the public instance (4get/degoog/DuckDuckGo);
+	// SearXNG needs one because there is no shared public default.
+	{
+		id: "SEARXNG_BASE_URL",
+		label: "SearXNG instance",
+		description: "Base URL of a SearXNG instance with the JSON API enabled (keyless). Required to use the SearXNG engine.",
+		docsUrl: "https://docs.searxng.org/",
+	},
+	{
+		id: "FOURGET_URL",
+		label: "4get instance",
+		description: "Optional base URL of a 4get instance (keyless). Blank uses the public instances.",
+		docsUrl: "https://4get.ca/",
+	},
+	{
+		id: "DEGOOG_URL",
+		label: "degoog instance",
+		description: "Optional base URL of a degoog instance (keyless). Blank uses degoog.org.",
+		docsUrl: "https://degoog.org/",
+	},
+	{
+		id: "DUCKDUCKGO_URL",
+		label: "DuckDuckGo endpoint",
+		description: "Optional override for the DuckDuckGo HTML search endpoint (keyless). Blank uses the standard endpoint.",
+		docsUrl: "https://duckduckgo.com/",
+	},
 ] as const;
 
 const AUTH_KEY_IDS: ReadonlySet<string> = new Set(AUTH_KEYS.map((k) => k.id));
@@ -114,7 +141,7 @@ export const PI_EXTRA_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
 	{ id: "nous", envVar: "NOUS_API_KEY", label: "Nous Research (free models)" },
 ];
 
-const PI_AI_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
+export const PI_AI_PROVIDER_KEYS: readonly AuthProviderInfo[] = [
 	{ id: "ant-ling", envVar: "ANT_LING_API_KEY", label: "Ant Ling" },
 	{ id: "anthropic", envVar: "ANTHROPIC_API_KEY", label: "Anthropic" },
 	{ id: "baseten", envVar: "BASETEN_API_KEY", label: "Baseten" },
@@ -218,6 +245,20 @@ export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 		case "DEEPGRAM_API_KEY":
 			// No public format — the length floor only catches truncated pastes.
 			return nonEmpty(20);
+		case "SEARXNG_BASE_URL":
+		case "FOURGET_URL":
+		case "DEGOOG_URL":
+		case "DUCKDUCKGO_URL": {
+			// Keyless instance URLs, not secrets: require an http(s) origin.
+			try {
+				const url = new URL(value);
+				return url.protocol === "http:" || url.protocol === "https:"
+					? { ok: true }
+					: { ok: false, error: `${id} must be an http(s) URL` };
+			} catch {
+				return { ok: false, error: `${id} must be a valid http(s) URL` };
+			}
+		}
 		default:
 			return { ok: false, error: `unknown key "${id}" (supported: ${[...AUTH_KEY_IDS].join(", ")})` };
 	}

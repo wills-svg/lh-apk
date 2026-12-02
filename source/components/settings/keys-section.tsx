@@ -190,6 +190,8 @@ function KeyTableRow({
 	testid: string;
 }) {
 	const envOwned = status.source === "env";
+	// Keyless engines store an instance URL, not a secret — say so.
+	const isUrl = status.id.endsWith("_URL");
 	const [value, setValue] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -220,8 +222,8 @@ function KeyTableRow({
 						onKeyDown={(e) => {
 							if (e.key === "Enter") void save();
 						}}
-						placeholder="Paste key…"
-						aria-label={`${label} key`}
+						placeholder={isUrl ? "Paste instance URL…" : "Paste key…"}
+						aria-label={isUrl ? `${label} URL` : `${label} key`}
 						data-testid={`${testid}-input`}
 						disabled={busy}
 						autoFocus
