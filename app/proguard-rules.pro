@@ -1,2 +1,2 @@
--keepclassmembers class com.termux.lh.MainActivity$Bridge { @android.webkit.JavascriptInterface <methods>; }
+-keepclassmembers class com.termux.lh.AppWebView$Bridge { @android.webkit.JavascriptInterface <methods>; }
 -dontwarn org.jetbrains.annotations.**

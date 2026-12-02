@@ -46,3 +46,10 @@ android {
 	dependenciesInfo { includeInApk false; includeInBundle false }
 	lint { checkReleaseBuilds false; abortOnError false }
 }
+dependencies {
+	// Activity Result APIs + OnBackPressedCallback; core for permission helpers.
+	def activityVersion = '1.9.3'
+	def coreVersion = '1.13.1'
+	implementation "androidx.activity:activity-ktx:$activityVersion"
+	implementation "androidx.core:core-ktx:$coreVersion"
+}
