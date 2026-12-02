@@ -50,6 +50,18 @@ interface PiProvidersFile {
 	providers: PiProviderConfig[];
 }
 
+/** A loopback base URL means a LOCAL bridge (e.g. the Zen bridge the user
+ *  runs in Termux at 127.0.0.1:8897). These need no secret: the bridge is the
+ *  credential boundary, and it accepts any bearer. So they federate into the
+ *  picker by configuration, like a keyless local custom endpoint — reachability
+ *  is a per-request failure, not a discovery gate. */
+function isLocalRow(row: { baseUrl?: string }): boolean {
+	try {
+		const host = new URL(row.baseUrl ?? "").hostname;
+		return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
+	} catch { return false; }
+}
+
 const CONFIG_FILE = join(PATHS.data, "pi-providers.json");
 /** Shipped default (standalone root; server.js chdirs there) — used when the
  *  data dir has no config of its own (fresh Android install, LH_DATA_DIR). */
@@ -99,7 +111,9 @@ async function fetchCatalog(row: PiProviderConfig): Promise<Array<Record<string,
 		}));
 	}
 	const key = resolveApiKey(row);
-	if (key.source === "keyless" && row.id !== "nous") return undefined;
+	// Keyless catalogs are only pinnable for Nous (refresh token) or a local
+	// bridge; other keyless rows have no endpoint to ask.
+	if (key.source === "keyless" && row.id !== "nous" && !isLocalRow(row)) return undefined;
 	const res = await fetch(`${row.baseUrl.replace(/\/+$/, "")}/models`, { headers: row.id === "nous" ? {} : { authorization: `Bearer ${key.key}` }, signal: AbortSignal.timeout(20_000) });
 	if (!res.ok) return undefined;
 	const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
@@ -267,7 +281,9 @@ export function piProviderStatus(): Array<{ id: string; envVar: string; keyPrese
 	const file = loadConfig();
 	return (file?.providers ?? [])
 		.filter((row) => row?.id && row.baseUrl)
-		.map((row) => ({ id: row.id, envVar: row.envVar ?? "", keyPresent: resolveApiKey(row).source !== "keyless" }));
+		// A local bridge is usable without a stored secret; a key Present here
+		// means "this provider is usable and belongs in the picker".
+		.map((row) => ({ id: row.id, envVar: row.envVar ?? "", keyPresent: resolveApiKey(row).source !== "keyless" || isLocalRow(row) }));
 }
 
 /** Provider ids served from this module (for DTO cost-null rules etc.). */

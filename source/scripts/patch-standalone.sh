@@ -18,6 +18,15 @@ copy() { # src dst
 	cp -r "$1" "$S/$2"
 }
 
+# REQUIRED payload: without the generated core-plugin packages the runtime
+# boots but every core plugin fails with
+# `ENOENT .../runtime/app/core-plugins`. This dir is gitignored and produced by
+# `npm run plugins:build-core`; refuse to ship a runtime that lacks it.
+require_copy() { # src dst
+	[ -e "$1" ] || { echo "REFUSING: required asset missing: $1 (run npm run plugins:build-core)" >&2; exit 1; }
+	copy "$1" "$2"
+}
+
 copy node_modules/@earendil-works/pi-ai/dist/providers/data \
 	node_modules/@earendil-works/pi-ai/dist/providers/data
 copy node_modules/@earendil-works/pi-agent-core/dist \
@@ -28,8 +37,10 @@ copy node_modules/@puppeteer/browsers/lib/browser-data \
 	node_modules/@puppeteer/browsers/lib/browser-data
 copy src/agent/image-processing src/agent/image-processing
 # Runtime-discovered plugin code (core catalog) — read-only shipped assets.
-copy core-plugins core-plugins
-copy core-plugins.json core-plugins.json
+# core-plugins/ is generated + gitignored: a bare `next build` checkout ships
+# only the catalog JSON and every core plugin fails at load. Fail loudly.
+require_copy core-plugins core-plugins
+require_copy core-plugins.json core-plugins.json
 copy scripts/plugin-loader.cjs scripts/plugin-loader.cjs
 node scripts/fix-plugin-loader.mjs "$S"
 copy node_modules/@resvg/resvg-wasm node_modules/@resvg/resvg-wasm

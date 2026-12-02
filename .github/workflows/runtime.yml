@@ -64,6 +64,19 @@ jobs:
         working-directory: app
         run: npm install --no-audit --no-fund
 
+      # core-plugins/ is GENERATED and gitignored; a fresh checkout has none.
+      # Upstream's own `npm run build` runs plugins:setup + plugins:build-core +
+      # plugins:build-authoring first. Building `next build` directly (as this
+      # workflow used to) shipped a runtime with only core-plugins.json and no
+      # package directories, so every core plugin failed with
+      # `ENOENT .../runtime/app/core-plugins`. Do the same preparation here.
+      - name: Prepare plugins (deps + core packages)
+        working-directory: app
+        run: |
+          npm run plugins:setup
+          npm run plugins:build-core
+          npm run plugins:build-authoring
+
       # The device build disables minification to fit RAM; a real runner has
       # plenty, so the shipped runtime is minified.
       - name: Build (webpack)
@@ -137,6 +150,15 @@ jobs:
           test -f "$P/app/server.js"
           test -d "$P/app/.next/static"
           test -d "$P/app/public"
+          # Generated core-plugin packages must ship, or every core plugin
+          # fails at launch with ENOENT .../runtime/app/core-plugins.
+          test -d "$P/app/core-plugins"
+          test -f "$P/app/core-plugins.json"
+          for id in $(node -e 'console.log(require("./runtime/app/core-plugins.json").join(" "))'); do
+            test -d "$P/app/core-plugins/$id" || { echo "missing core plugin package: $id"; exit 1; }
+          done
+          echo "core plugins present: $(ls "$P/app/core-plugins" | tr '\n' ' ')"
+          test -f "$P/app/public/plugin-authoring/learnharness-plugins.zip"
 
       - name: Package + checksum
         run: |
