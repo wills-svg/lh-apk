@@ -1,6 +1,6 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
-import { createWebTools, type PageFetcher } from "../tools/web.ts";
+import { createAnswerTools, createWebTools, type AnswerEngine, type PageFetcher } from "../tools/web.ts";
 import { createPdfReadTools } from "../tools/pdf-read.ts";
 import type { SearchProvider } from "../../core/search.ts";
 import type { PiEngine } from "../models.ts";
@@ -33,6 +33,9 @@ Process:
 3. Read the results. Identify what's well-covered and what has gaps. If the first round
    doesn't fully answer the question, search again with refined queries targeting the gaps.
 4. For the 2-3 most promising source URLs, use web_fetch to get the full page content.
+   If you have perplexity_ask, use it early to map the topic and surface primary sources
+   (focus "scholar" for research literature), then verify the claims you rely on by opening
+   those sources with web_fetch — never cite a Perplexity answer itself as the source.
 5. PDF sources: when web_fetch says a URL is a PDF, call web_fetch_pdf on it — it downloads
    and triages the document (page count, size class, flagged pages). Then read it with
    pdf_extract — for long ones, pdf_search first and extract only the pages that hit.
@@ -77,6 +80,8 @@ export interface ResearcherRunOptions {
 	/** web_fetch's remote fallback for bot-walled / JS-rendered pages (Qoder
 	 *  webFetch when keyed); null = direct fetch + reader service only. */
 	fetcher?: () => PageFetcher | null;
+	/** perplexity_ask (cited answers via the learner's Perplexity account). */
+	answers?: () => AnswerEngine | null;
 	/** The researcher's PDF dir (PDF wave, 2026-10-07): when present, the
 	 *  toolset gains web_fetch_pdf + pdf_info/pdf_extract/pdf_search scoped
 	 *  to this per-job temp dir — PDFs from the web, read page-level. The
@@ -96,6 +101,7 @@ export interface ResearcherRunOptions {
  */
 export async function runResearcherAgent(prompt: string, opts: ResearcherRunOptions = {}): Promise<string> {
 	const tools = Object.values(createWebTools(opts.search ?? (() => null), opts.fetcher ?? (() => null)));
+	tools.push(...Object.values(createAnswerTools(opts.answers ?? (() => null))));
 	if (opts.pdfDir) tools.push(...Object.values(createPdfReadTools(opts.pdfDir)));
 	const { text } = await runSubagent(tools, {
 		role: "researcher",

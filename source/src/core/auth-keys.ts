@@ -49,6 +49,12 @@ export const AUTH_KEYS: readonly AuthKeyInfo[] = [
 		docsUrl: "https://qoder.com/account/integrations",
 	},
 	{
+		id: "PERPLEXITY_SESSION",
+		label: "Perplexity (free account)",
+		description: "Cited answers and web/academic search through your Perplexity account — no paid API. Paste the session cookie from a signed-in browser: __Secure-pplx.session.<id>=… (treat it like a password).",
+		docsUrl: "https://www.perplexity.ai/",
+	},
+	{
 		id: "BRAVE_API_KEY",
 		label: "Brave Search",
 		description: "Web-search engine for the researcher sub-agent — the alternative to Tavily. Setting the key activates it.",
@@ -242,6 +248,10 @@ export function validateKeyShape(id: string, rawValue: string): KeyShapeResult {
 			return value.startsWith("pt-")
 				? nonEmpty(20)
 				: { ok: false, error: `${id} must start with "pt-" (a Qoder personal access token)` };
+		case "PERPLEXITY_SESSION":
+			return /^__Secure-(pplx\.session\.[0-9a-f-]{36}|next-auth\.session-token)=[^\s;]{40,}$/.test(value.replace(/^cookie:\s*/i, ""))
+				? { ok: true }
+				: { ok: false, error: `${id} must be the session cookie pair __Secure-pplx.session.<id>=… from perplexity.ai` };
 		case "BRAVE_API_KEY":
 			// No public format — a length floor + paste hygiene only.
 			return nonEmpty(20);

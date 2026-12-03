@@ -21,7 +21,8 @@
 
 import { SEARCH_ENGINES, type SearchEngineId, type SearchHit, type SearchProvider, type SearchStatus } from "../core/search.ts";
 import { QoderClient, unwrapRedirects } from "./qoder.ts";
-import type { PageFetcher } from "../agent/tools/web.ts";
+import { answerToMarkdown, PerplexityClient } from "./perplexity.ts";
+import type { AnswerEngine, PageFetcher } from "../agent/tools/web.ts";
 import { keyValue } from "./keys.ts";
 import { effectiveSettings } from "./stores.ts";
 
@@ -224,6 +225,20 @@ export function qoderProvider(apiKey: string, fetchFn: FetchLike = fetch): Searc
 			const hits = await client.search(query);
 			await unwrapRedirects(hits, fetchFn);
 			return hits.slice(0, count).map((h) => ({ title: h.title, url: h.url, snippet: h.snippet }));
+		},
+	};
+}
+
+/** Perplexity (free account) as a search engine: its cited sources ARE the
+ *  hits, ranked by Perplexity. The answer text itself is exposed to agents by
+ *  the perplexity_ask tool, not here — a search engine returns links. */
+export function perplexityProvider(sessionCookie: string, fetchFn: FetchLike = fetch): SearchProvider {
+	const client = new PerplexityClient(sessionCookie, fetchFn);
+	return {
+		id: "perplexity",
+		async search(query, count) {
+			const a = await client.ask(query);
+			return a.sources.slice(0, count).map((s) => ({ title: s.title, url: s.url, snippet: s.snippet }));
 		},
 	};
 }
@@ -457,7 +472,7 @@ export function resolveSearchEngineFor(
 	return {
 		available: false,
 		engine: null,
-		reason: "no search engine configured — set a Tavily, Brave, Exa, Firecrawl, Ollama, or Qoder search API key, or choose a keyless engine (4get, degoog, DuckDuckGo, SearXNG)",
+		reason: "no search engine configured — set a Tavily, Brave, Exa, Firecrawl, Ollama, Qoder search API key or a Perplexity account session, or choose a keyless engine (4get, degoog, DuckDuckGo, SearXNG)",
 		key: null,
 	};
 }
@@ -488,6 +503,16 @@ export function pageFetcher(): PageFetcher | null {
 	return { id: "qoder", fetchPage: (url) => client.fetchPage(url) };
 }
 
+/** perplexity_ask's engine: the learner's Perplexity session, whichever
+ *  search engine is pinned. Composed per call so a re-login lands at once. */
+export function answerEngine(): AnswerEngine | null {
+	const cookie = engineKey("perplexity");
+	if (!cookie) return null;
+	let client: PerplexityClient;
+	try { client = new PerplexityClient(cookie); } catch { return null; }
+	return { id: "perplexity", ask: async (q, o) => answerToMarkdown(await client.ask(q, o)) };
+}
+
 /** The LIVE adapter, or null when unavailable. Composed fresh each call —
  *  the tool layer (Teacher stream) calls this once per search, so key
  *  rotations take effect immediately. */
@@ -508,6 +533,8 @@ export function searchProvider(): SearchProvider | null {
 			return key ? ollamaProvider(key) : null;
 		case "qoder":
 			return key ? qoderProvider(key) : null;
+		case "perplexity":
+			return key ? perplexityProvider(key) : null;
 		// Keyless engines: `key` is an optional instance URL override.
 		case "4get":
 			return fourgetProvider(key);

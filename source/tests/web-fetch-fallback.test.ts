@@ -53,3 +53,21 @@ describe("web_fetch remote page fetcher", () => {
 		assert.match(await fetchWith(403, null), /web_fetch failed.*HTTP 403/);
 	});
 });
+
+describe("perplexity_ask tool", () => {
+	it("is absent without a Perplexity session", async () => {
+		const { createAnswerTools } = await import("../src/agent/tools/web.ts");
+		assert.deepEqual(Object.keys(createAnswerTools(() => null)), []);
+	});
+	it("passes focus/recency through and never throws into the loop", async () => {
+		const { createAnswerTools } = await import("../src/agent/tools/web.ts");
+		const seen: unknown[] = [];
+		const ok = createAnswerTools(() => ({ id: "perplexity", ask: async (q, o) => { seen.push([q, o]); return "Answer [1]\n\nSources:\n[1] A — https://example.org"; } }));
+		const out = await ok.perplexity_ask!.execute!("c", { question: "testing effect size", focus: "scholar", recency: "year" });
+		assert.match(String((out as { details: unknown }).details), /Sources:/);
+		assert.deepEqual(seen, [["testing effect size", { focus: "scholar", recency: "year" }]]);
+		const bad = createAnswerTools(() => ({ id: "perplexity", ask: async () => { throw new Error("session expired"); } }));
+		const err = await bad.perplexity_ask!.execute!("c", { question: "q" });
+		assert.match(String((err as { details: unknown }).details), /perplexity_ask failed: session expired/);
+	});
+});

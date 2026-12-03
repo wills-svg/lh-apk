@@ -45,6 +45,13 @@ export interface PageFetcher {
 	fetchPage(url: string): Promise<{ text: string; statusCode?: number; title?: string; finalUrl?: string }>;
 }
 
+/** A cited answer engine (Perplexity via the learner's account). Injected
+ *  like the search port; absent = the tool is not offered at all. */
+export interface AnswerEngine {
+	id: string;
+	ask(question: string, opts: { focus: "web" | "scholar"; recency?: "day" | "week" | "month" | "year" }): Promise<string>;
+}
+
 /** Statuses a remote fetcher can often get past (bot walls, rate limits). */
 const BLOCKED_STATUS = new Set([401, 403, 429, 451, 503]);
 const CHALLENGE_TITLE = /^(just a moment|attention required|access denied|sorry|verify you are human)/i;
@@ -177,6 +184,36 @@ const webSearchInput = Type.Object({
 const webFetchInput = Type.Object({
 	url: Type.String({ description: "The URL to fetch" }),
 });
+
+const askInput = Type.Object({
+	question: Type.String({ description: "A complete research question, as you would ask an expert" }),
+	focus: Type.Optional(Type.Union([Type.Literal("web"), Type.Literal("scholar")], { description: '"scholar" searches academic papers only; default "web"' })),
+	recency: Type.Optional(Type.Union([Type.Literal("day"), Type.Literal("week"), Type.Literal("month"), Type.Literal("year")], { description: "Only sources from this period" })),
+});
+
+/** perplexity_ask: a cited, synthesized answer — a fast way to map a topic
+ *  and find the primary sources, which web_fetch should then verify. */
+export function createAnswerTools(engine: () => AnswerEngine | null): Record<string, AgentTool<any>> {
+	if (!engine()) return {};
+	return {
+		perplexity_ask: {
+			name: "perplexity_ask",
+			label: "perplexity_ask",
+			description: "Ask Perplexity a research question and get a synthesized answer with numbered, linked sources. " +
+				'Use focus "scholar" for peer-reviewed literature. Treat the answer as a lead: open the key sources with web_fetch before relying on a claim.',
+			parameters: askInput,
+			execute: serverExecute("perplexity_ask", askInput, async ({ question, focus, recency }): Promise<string> => {
+				const e = engine();
+				if (!e) return "perplexity_ask is not available: no Perplexity session is configured.";
+				try {
+					return await e.ask(question, { focus: focus ?? "web", ...(recency ? { recency } : {}) });
+				} catch (err) {
+					return `perplexity_ask failed: ${err instanceof Error ? err.message : String(err)}`;
+				}
+			}),
+		},
+	};
+}
 
 export function createWebTools(search: () => SearchProvider | null, fetcher: () => PageFetcher | null = () => null): Record<string, AgentTool<any>> {
 	return {

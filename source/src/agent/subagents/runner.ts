@@ -1,6 +1,6 @@
 import type { PiEngine } from "../models.ts";
 import type { SearchProvider } from "../../core/search.ts";
-import type { PageFetcher } from "../tools/web.ts";
+import type { AnswerEngine, PageFetcher } from "../tools/web.ts";
 import {
 	accumulateJobUsage,
 	buildSubagentSteer,
@@ -93,6 +93,8 @@ export interface JobRunnerDeps {
 	searchProvider?: () => SearchProvider | null;
 	/** Remote page fetcher for web_fetch (Qoder webFetch when keyed). */
 	pageFetcher?: () => PageFetcher | null;
+	/** Cited answer engine for the researcher (Perplexity account). */
+	answerEngine?: () => AnswerEngine | null;
 	/** Key-presence gate (provider-key interlude, 2026-09-25): given the
 	 *  resolved engine's provider + the kind's slot tier, return the
 	 *  refusal envelope when the provider's key is missing (null = run).
@@ -381,6 +383,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				engine: model,
 				search: deps.searchProvider,
 				fetcher: deps.pageFetcher,
+				answers: deps.answerEngine,
 				pdfDir,
 				abortSignal: loop.abortSignal,
 				chatId: loop.chatId,
@@ -388,7 +391,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				// usage into the record as it completes (progress write).
 				onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
 					onToolStart: (toolName, args) => {
-					const input = args as { query?: string; url?: string } | undefined;
+					const input = args as { query?: string; url?: string; question?: string } | undefined;
 					if (typeof input?.url === "string" && (toolName === "web_fetch" || toolName === "web_fetch_pdf")) {
 						fetchedUrls.push(input.url);
 					}
@@ -571,8 +574,9 @@ function isPdfFailure(result: PdfResult): boolean {
 }
 
 /** The activity line shown in the UI: `web_search: "query"` / `web_fetch: host`. */
-function activityLine(toolName: string, input: { query?: string; url?: string } | undefined): string {
+function activityLine(toolName: string, input: { query?: string; url?: string; question?: string } | undefined): string {
 	if (toolName === "web_search") return `web_search: "${input?.query ?? ""}"`;
+	if (toolName === "perplexity_ask") return `perplexity: "${(input?.question ?? "").slice(0, 80)}"`;
 	if (toolName === "web_fetch") return `web_fetch: ${hostOf(input?.url)}`;
 	return toolName;
 }

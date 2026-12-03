@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { duckduckgoProvider, degoogProvider, fourgetProvider, searxngProvider, qoderProvider } from "../src/server/search.ts";
+import { duckduckgoProvider, degoogProvider, fourgetProvider, searxngProvider, qoderProvider, perplexityProvider } from "../src/server/search.ts";
+import { buildAskPayload, normalizeSessionCookie, parseAskStream, PerplexityAuthError } from "../src/server/perplexity.ts";
 import { SEARCH_ENGINES } from "../src/core/search.ts";
 
 /** A fetch stub that records calls and returns one JSON body. */
@@ -111,5 +112,38 @@ describe("qoder search adapter", () => {
 			return json({ errorCode: 400, errorMsg: "query too long" });
 		}) as typeof fetch;
 		await assert.rejects(qoderProvider("pt-" + "x".repeat(24), fetchFn).search("q", 3), /errorCode|query too long/);
+	});
+});
+
+describe("perplexity (free account) engine", () => {
+	const cookie = "__Secure-pplx.session.0b0e7c1a-1111-4222-8333-944455556666=" + "e".repeat(80);
+	const sse = (blocks: unknown[], extra: Record<string, unknown> = {}) => `data: ${JSON.stringify({ backend_uuid: "b-1", read_write_token: "rw", display_model: "turbo", blocks, ...extra })}\n\n`;
+	it("returns Perplexity's cited sources as hits", async () => {
+		let sent: { cookie?: string; body?: Record<string, any> } = {};
+		const fetchFn = (async (_url: string, init?: RequestInit) => {
+			sent = { cookie: (init?.headers as Record<string, string>).cookie, body: JSON.parse(String(init?.body)) };
+			return new Response(sse([{ web_result_block: { web_results: [{ name: "Ebbinghaus", url: "https://example.org/a", snippet: "1885" }, { name: "x", url: "not a url" }] } }, { markdown_block: { answer: "Ebbinghaus [1]" } }]), { status: 200 });
+		}) as typeof fetch;
+		const hits = await perplexityProvider(cookie, fetchFn).search("forgetting curve", 5);
+		assert.deepEqual(hits, [{ title: "Ebbinghaus", url: "https://example.org/a", snippet: "1885" }]);
+		assert.equal(sent.cookie, cookie);
+		assert.equal(sent.body?.params.version, "2.18");
+		assert.equal(sent.body?.params.is_incognito, true);
+	});
+	it("treats the logged-out reply as an auth error, not an answer", () => {
+		assert.throws(() => parseAskStream(sse([{ markdown_block: { answer: "Sign up and repeat your request." } }])), PerplexityAuthError);
+	});
+	it("keeps the thread for follow-ups", () => {
+		const a = parseAskStream(sse([{ markdown_block: { chunks: ["He used ", "nonsense syllables."] } }]));
+		assert.equal(a.answer, "He used nonsense syllables.");
+		assert.deepEqual(a.thread, { backendUuid: "b-1", readWriteToken: "rw" });
+		const p = buildAskPayload("and then?", { followUp: a.thread }, () => "u") as { params: Record<string, unknown> };
+		assert.equal(p.params.last_backend_uuid, "b-1");
+		assert.equal(p.params.query_source, "followup");
+		assert.equal(p.params.frontend_context_uuid, undefined);
+	});
+	it("rejects anything that is not a session cookie", () => {
+		for (const bad of ["", "foo=bar", "__Secure-pplx.session.nope=x"]) assert.throws(() => normalizeSessionCookie(bad), PerplexityAuthError);
+		assert.equal(normalizeSessionCookie(`Cookie: a=b; ${cookie}; c=d`), cookie);
 	});
 });
