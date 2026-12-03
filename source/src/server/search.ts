@@ -21,6 +21,7 @@
 
 import { SEARCH_ENGINES, type SearchEngineId, type SearchHit, type SearchProvider, type SearchStatus } from "../core/search.ts";
 import { QoderClient, unwrapRedirects } from "./qoder.ts";
+import type { PageFetcher } from "../agent/tools/web.ts";
 import { keyValue } from "./keys.ts";
 import { effectiveSettings } from "./stores.ts";
 
@@ -205,8 +206,18 @@ export function firecrawlProvider(apiKey: string, fetchFn: FetchLike = fetch): S
 /** Qoder — Google-backed web search through a logged-in Qoder account
  *  (free on zero credits). `apiKey` is the personal access token; the
  *  adapter exchanges it for a job token and signs each request (see qoder.ts). */
+/** One client per PAT so search and fetch share the exchanged session (the
+ *  token exchange + userinfo round trip is ~3 s; a cached session ~2 s less). */
+const qoderClients = new Map<string, QoderClient>();
+function qoderClient(apiKey: string, fetchFn: FetchLike): QoderClient {
+	if (fetchFn !== fetch) return new QoderClient({ pat: apiKey, fetchFn });
+	let c = qoderClients.get(apiKey);
+	if (!c) { qoderClients.clear(); c = new QoderClient({ pat: apiKey, fetchFn }); qoderClients.set(apiKey, c); }
+	return c;
+}
+
 export function qoderProvider(apiKey: string, fetchFn: FetchLike = fetch): SearchProvider {
-	const client = new QoderClient({ pat: apiKey, fetchFn });
+	const client = qoderClient(apiKey, fetchFn);
 	return {
 		id: "qoder",
 		async search(query, count) {
@@ -465,6 +476,16 @@ export function searchStatus(): SearchStatus {
 /** Search status only — research itself remains available without a key. */
 export function searchAvailable(): boolean {
 	return searchStatus().available;
+}
+
+/** web_fetch's remote fallback: Qoder webFetch whenever a Qoder key is set,
+ *  whichever SEARCH engine is active. It reads bot-walled pages a direct fetch
+ *  gets 403 on (measured: sciencedirect 403 direct → 20k chars via Qoder). */
+export function pageFetcher(): PageFetcher | null {
+	const key = engineKey("qoder");
+	if (!key) return null;
+	const client = qoderClient(key, fetch);
+	return { id: "qoder", fetchPage: (url) => client.fetchPage(url) };
 }
 
 /** The LIVE adapter, or null when unavailable. Composed fresh each call —
