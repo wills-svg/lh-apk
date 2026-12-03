@@ -1,0 +1,11 @@
+{
+  "apiVersion": 1,
+  "id": "research-desk",
+  "name": "Research Desk",
+  "version": "0.1.0",
+  "minAppVersion": "0.4.1",
+  "description": "Search scholarly literature (OpenAlex, arXiv; no key needed), read abstracts and open-access PDFs, see citations with context, keep a library with notes and tags, export BibTeX, and ask Perplexity (optional, free account). Adds paper_search, paper_details and cite tools to the researcher agent.",
+  "main": "main.js",
+  "backend": "backend.cjs",
+  "styles": "styles.css"
+}
