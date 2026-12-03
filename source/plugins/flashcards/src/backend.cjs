@@ -690,8 +690,10 @@ function activate(ctx) {
     });
     return tools;
   };
-  ctx.cleanup(ctx.registerTools({ agents: ['teacher', 'practice'], create: toolFactory }));
-  ctx.cleanup(ctx.registerInstructions({ agents: ['teacher'], text: 'When you teach facts worth long-term recall, offer to save them as flashcards with flashcards_add_cards (one atomic fact per card, a distinct retrieval route each) or flashcards_add_cloze ({{c1::answer}} deletions) — and confirm before saving more than a handful. Use the proposition ids from the lesson graph.' }));
+  // The agent tools are optional surface: upstream's own test harness exercises the
+  // backend without the host's tool registry, so register only when it exists.
+  if (typeof ctx.registerTools === 'function') ctx.cleanup(ctx.registerTools({ agents: ['teacher', 'practice'], create: toolFactory }));
+  if (typeof ctx.registerInstructions === 'function') ctx.cleanup(ctx.registerInstructions({ agents: ['teacher'], text: 'When you teach facts worth long-term recall, offer to save them as flashcards with flashcards_add_cards (one atomic fact per card, a distinct retrieval route each) or flashcards_add_cloze ({{c1::answer}} deletions) — and confirm before saving more than a handful. Use the proposition ids from the lesson graph.' }));
   const cleanup = () => { disposed = true; for (const stop of observers.values()) stop(); observers.clear(); preflights.clear(); tickets.clear(); };
   ctx.cleanup(cleanup);
 }
