@@ -54,7 +54,7 @@ const validateClozeText = (text, label) => {
 
 function requiredText(value, label) { if (typeof value !== 'string' || !value.trim()) fail(`${label} must not be blank.`); return value; }
 function validateSettings(patch, old) {
-  const allowed = new Set(['retention', 'learningSteps', 'relearningSteps', 'dayStart', 'chunkBudget', 'modelOverride', 'thinkingOverride']);
+  const allowed = new Set(['retention', 'learningSteps', 'relearningSteps', 'dayStart', 'weeklyTarget', 'chunkBudget', 'modelOverride', 'thinkingOverride']);
   for (const key of Object.keys(patch)) if (!allowed.has(key)) fail(`Unsupported setting: ${key}`);
   const s = { ...old, ...patch };
   if (s.thinkingOverride === null) delete s.thinkingOverride;
@@ -62,6 +62,7 @@ function validateSettings(patch, old) {
   for (const key of ['learningSteps', 'relearningSteps']) {
     if (!Array.isArray(s[key]) || !s[key].length || s[key].some((v, i, a) => !Number.isSafeInteger(v) || v < 1 || v >= 1440 || (i > 0 && v <= a[i - 1]))) fail('Use nonempty, increasing whole-minute steps shorter than one day.');
   }
+  if ('weeklyTarget' in s && (!Number.isInteger(s.weeklyTarget) || s.weeklyTarget < 1 || s.weeklyTarget > 7)) fail('Weekly target must be 1–7 days.');
   if (!Number.isInteger(s.dayStart) || s.dayStart < 0 || s.dayStart > 23) fail('Study-day start must be a whole hour from 0 to 23.');
   if (!Number.isSafeInteger(s.chunkBudget) || s.chunkBudget < 1) fail('Input budget must be a positive safe whole number.');
   if (s.modelOverride !== null && (!s.modelOverride || typeof s.modelOverride.provider !== 'string' || typeof s.modelOverride.id !== 'string')) fail('Invalid model override.');

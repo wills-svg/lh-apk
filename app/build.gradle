@@ -12,8 +12,8 @@ android {
 		// files dir (W^X for app data only applies to targetSdk >= 29).
 		//noinspection ExpiredTargetSdkVersion
 		targetSdk 28
-		versionCode 25
-		versionName "3.5.9"
+		versionCode 26
+		versionName "3.5.10"
 		ndk { abiFilters 'armeabi-v7a' }
 	}
 	signingConfigs {

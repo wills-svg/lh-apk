@@ -18,7 +18,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           cd app/src/main/assets
-          version=3.5.9
+          version=3.5.10
           # The authenticated release API, not the raw CDN path: runners got an
           # immediate 404 from releases/download even while the asset was public.
           gh release download runtime --repo "${{ github.repository }}" \

@@ -10,10 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-search-expansion-"));
 process.env.LH_DATA_DIR = path.join(dir, "data");
 process.env.LH_AUTH_FILE = path.join(dir, "auth.json");
 for (const { envVar } of SEARCH_ENGINES) delete process.env[envVar];
-// Qoder and Perplexity are keyed, but their Automatic-order slot was never
-//  claimed by this build (Qoder needs a PAT, Perplexity is a research tool);
-//  they are selected explicitly and excluded from the Automatic ladder test.
-const KEYED = SEARCH_ENGINES.filter((e) => !e.keyless && e.id !== "qoder" && e.id !== "perplexity");
+const KEYED = SEARCH_ENGINES.filter((e) => !e.keyless);
 const { saveKey, deleteKey, keyStatuses } = await import("../src/server/keys.ts");
 const { writeSettings, readSettings } = await import("../src/store/settings.ts");
 const { searchStatus, searchProvider } = await import("../src/server/search.ts");
@@ -81,9 +78,9 @@ for (const { id, envVar, url, header, prefix, payload } of engines) {
 	});
 }
 
-it("all five saved keys follow the approved Automatic order as keys are removed", () => {
+it("all saved search keys follow the approved Automatic order as keys are removed", () => {
 	for (const { id, envVar } of KEYED) {
-		const fake = id === "tavily" ? "tvly-fake-key-1234567890" : id === "firecrawl" ? "fc-fake-key-1234567890" : `${id}-fake-key-1234567890`;
+		const fake = id === "qoder" ? `pt-${"x".repeat(40)}` : id === "perplexity" ? `__Secure-next-auth.session-token=${"x".repeat(48)}` : id === "tavily" ? "tvly-fake-key-1234567890" : id === "firecrawl" ? "fc-fake-key-1234567890" : `${id}-fake-key-1234567890`;
 		assert.equal(saveKey(envVar, fake).ok, true);
 	}
 	for (const { id, envVar } of KEYED) {
