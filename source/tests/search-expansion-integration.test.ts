@@ -10,7 +10,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-search-expansion-"));
 process.env.LH_DATA_DIR = path.join(dir, "data");
 process.env.LH_AUTH_FILE = path.join(dir, "auth.json");
 for (const { envVar } of SEARCH_ENGINES) delete process.env[envVar];
-const KEYED = SEARCH_ENGINES.filter((e) => !e.keyless);
+// Qoder and Perplexity are keyed, but their Automatic-order slot was never
+//  claimed by this build (Qoder needs a PAT, Perplexity is a research tool);
+//  they are selected explicitly and excluded from the Automatic ladder test.
+const KEYED = SEARCH_ENGINES.filter((e) => !e.keyless && e.id !== "qoder" && e.id !== "perplexity");
 const { saveKey, deleteKey, keyStatuses } = await import("../src/server/keys.ts");
 const { writeSettings, readSettings } = await import("../src/store/settings.ts");
 const { searchStatus, searchProvider } = await import("../src/server/search.ts");

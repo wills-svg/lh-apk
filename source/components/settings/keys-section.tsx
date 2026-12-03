@@ -43,6 +43,7 @@ import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { DictationLanguageSetting } from "@/components/dictation-language";
+import { OAuthConnections, OAUTH_ENV_VARS } from "./oauth-connections.tsx";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -123,6 +124,9 @@ export function classifyKeys(
 	const unknownRows: AuthKeyStatus[] = [];
 	for (const s of statuses) {
 		if (isTool(s.id)) continue;
+		// Token providers that sign in through OAuth own a Connect row below —
+		// a second paste box for the same JWT would be ambiguous.
+		if (OAUTH_ENV_VARS.has(s.id)) continue;
 		// The custom endpoint's key has its OWN home (the Custom endpoint
 		// section), so it never shows here — not as a provider row, not as an
 		// "other stored variable".
@@ -137,7 +141,7 @@ export function classifyKeys(
 		providerRows,
 		toolRows: TOOL_IDS.map((id) => byId.get(id) ?? synth(id)),
 		unknownRows,
-		addable: (providers ?? []).filter((p) => !byId.has(p.envVar)),
+		addable: (providers ?? []).filter((p) => !byId.has(p.envVar) && !OAUTH_ENV_VARS.has(p.envVar)),
 	};
 }
 
@@ -679,6 +683,9 @@ export function KeysSection({
 			</SettingsGroup>
 
 			<PiProvidersGroup />
+			<SettingsGroup label="Accounts (OAuth)" testid="group-oauth-accounts">
+				<OAuthConnections onChange={() => void reload()} />
+			</SettingsGroup>
 			<SettingsGroup label="Subscriptions" testid="group-subscriptions">
 				<SubscriptionConnections />
 			</SettingsGroup>

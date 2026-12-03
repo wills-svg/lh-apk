@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { createWebTools, type PageFetcher } from "../src/agent/tools/web.ts";
+import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
 
-/** web_fetch's remote fallback (Qoder webFetch): used only when a direct
- *  fetch is blocked / fails / is unreadable — never for a normal page. */
+/** web_fetch's direct path goes through safeFetch, not globalThis.fetch — stub the real seam. */
 const realFetch = globalThis.fetch;
-afterEach(() => { globalThis.fetch = realFetch; });
+afterEach(() => { safeFetchOverride.current = undefined; globalThis.fetch = realFetch; });
 
 const remote = (calls: string[], page: Awaited<ReturnType<PageFetcher["fetchPage"]>>): PageFetcher => ({
 	id: "qoder",
@@ -14,10 +14,11 @@ const remote = (calls: string[], page: Awaited<ReturnType<PageFetcher["fetchPage
 const good = { text: "Readable paper body. ".repeat(30), statusCode: 200, title: "A paper", finalUrl: "https://example.org/p" };
 
 async function fetchWith(status: number, fetcher: PageFetcher | null): Promise<string> {
-	globalThis.fetch = (async (input: RequestInfo | URL) => {
-		if (String(input).startsWith("https://r.jina.ai/")) return new Response("", { status: 500 });
+	// the Jina reader (plain fetch) stays unavailable; the direct path (safeFetch) answers below
+	globalThis.fetch = (async () => new Response("", { status: 500 })) as typeof fetch;
+	safeFetchOverride.current = async () => {
 		return new Response(status === 200 ? "plain text body ".repeat(40) : "blocked", { status, headers: { "content-type": "text/plain" } });
-	}) as typeof fetch;
+	};
 	const { web_fetch } = createWebTools(() => null, () => fetcher);
 	const out = await web_fetch!.execute!("c", { url: "https://example.org/p" });
 	return String((out as { details: unknown }).details);

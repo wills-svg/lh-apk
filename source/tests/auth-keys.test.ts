@@ -16,7 +16,8 @@ describe("the catalog", () => {
 		assert.deepEqual(
 			AUTH_KEYS.map((k) => k.id),
 			["DEEPGRAM_API_KEY", "TAVILY_API_KEY", "BRAVE_API_KEY", "EXA_API_KEY", "FIRECRAWL_API_KEY", "OLLAMA_API_KEY",
-				"SEARXNG_BASE_URL", "FOURGET_URL", "DEGOOG_URL", "DUCKDUCKGO_URL"],
+				"SEARXNG_BASE_URL", "FOURGET_URL", "DEGOOG_URL", "DUCKDUCKGO_URL", "QODER_API_KEY", "PERPLEXITY_SESSION"],
+		// Qoder (PAT) and Perplexity (free-account session cookie) were appended by this build.
 		);
 		for (const k of AUTH_KEYS) {
 			assert.ok(k.label.length > 0, `${k.id} has a label`);
