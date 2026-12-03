@@ -57,6 +57,9 @@ class AppWebView(context: Context, private val callbacks: Callbacks) : WebView(c
 			// sheet) is laid out wider than the screen and clipped.
 			useWideViewPort = true
 			loadWithOverviewMode = false
+			// Raster tiles just outside the viewport too, so a fling through a
+			// long transcript shows content instead of blank checkerboard.
+			if (Build.VERSION.SDK_INT >= 23) offscreenPreRaster = true
 			allowFileAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 			cacheMode = WebSettings.LOAD_DEFAULT
 			// The app's own marker. The web UI keys phone behaviour off it
@@ -126,7 +129,7 @@ class AppWebView(context: Context, private val callbacks: Callbacks) : WebView(c
 			try {
 				val safeName = File(name).name.take(180).ifBlank { "download" }
 				Downloads.saveToDownloads(ctx, Base64.decode(b64, Base64.DEFAULT), safeName, mime)
-				post { Toast.makeText(ctx, "Saved to Downloads/$name", Toast.LENGTH_SHORT).show() }
+				post { Toast.makeText(ctx, "Saved to Downloads/$safeName", Toast.LENGTH_SHORT).show() }
 			} catch (e: Exception) { fail(e.message ?: "save failed") }
 		}
 		@JavascriptInterface fun fail(msg: String) { post { Toast.makeText(ctx, "Download failed: $msg", Toast.LENGTH_LONG).show() } }
@@ -195,27 +198,21 @@ object Downloads {
  */
 class Attachments(private val ctx: Context) {
 	private val dir: File get() = File(ctx.filesDir, "attachments").apply { mkdirs() }
-	@Volatile private var copying = false
+	/** Picks run one at a time (uniqueFile must not race); a second pick made
+	 *  while one is still copying now waits its turn instead of being dropped. */
+	private val lock = Any()
 
-	fun deliver(uris: List<Uri>, onDone: (List<String>) -> Unit) {
-		if (copying) return
-		copying = true
-		try {
-			val paths = uris.mapNotNull { copy(it) }.map { it.absolutePath }
-			onDone(paths)
-		} finally { copying = false }
+	fun deliver(uris: List<Uri>, onDone: (List<String>) -> Unit) = synchronized(lock) {
+		onDone(uris.mapNotNull { copy(it) }.map { it.absolutePath })
 	}
 
-	fun deliverTree(tree: Uri, onDone: (List<String>) -> Unit) {
-		if (copying) return
-		copying = true
+	fun deliverTree(tree: Uri, onDone: (List<String>) -> Unit) = synchronized(lock) {
 		try {
 			val target = uniqueFile(dir, displayName(tree).ifBlank { "folder" }).apply { mkdirs() }
 			val docId = try { DocumentsContract.getTreeDocumentId(tree) } catch (_: Exception) { null }
 			if (docId != null) copyTree(tree, docId, target, LongArray(1) { 80L * 1024 * 1024 })
 			onDone(listOf(target.absolutePath))
 		} catch (_: Exception) { onDone(emptyList()) }
-		finally { copying = false }
 	}
 
 	private fun copy(uri: Uri): File? {

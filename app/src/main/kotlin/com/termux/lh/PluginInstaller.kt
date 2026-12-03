@@ -39,20 +39,24 @@ object PluginInstaller {
 			val v = manifest.optString(e, "")
 			if (v.isNotEmpty() && payload[v] == null) throw IllegalStateException("Missing plugin entry: $v")
 		}
-		// Stage beside the target, then swap so a crash never leaves a half package.
+		// Stage beside the target, then swap ONLY dist/ so a crash never leaves
+		// a half package. The plugin's own data lives in <id>/data/ (the host's
+		// safePluginDataDirectory) — an upgrade must never touch it, or
+		// re-importing a plugin would wipe the learner's history.
 		val plugins = File(File(ctx.filesDir, "data"), "plugins").apply { mkdirs() }
 		val target = File(plugins, id)
 		val stage = File(plugins, ".$id.staging")
-		val backup = File(plugins, ".$id.backup")
+		val backup = File(plugins, ".$id.dist-backup")
 		stage.deleteRecursively(); backup.deleteRecursively()
 		val stageDist = File(stage, "dist").apply { mkdirs() }
 		for ((name, bytes) in payload) { val f = File(stageDist, name); f.parentFile?.mkdirs(); f.writeBytes(bytes) }
+		val dist = File(target, "dist")
 		var movedOld = false
 		try {
-			if (target.exists()) { if (!target.renameTo(backup)) throw IllegalStateException("Could not replace existing plugin"); movedOld = true }
 			if (!target.mkdirs() && !target.isDirectory()) throw IllegalStateException("Could not create plugin directory")
-			if (!File(stage, "dist").renameTo(File(target, "dist"))) throw IllegalStateException("Could not write plugin")
-		} catch (e: Exception) { if (movedOld) backup.renameTo(target); throw e }
+			if (dist.exists()) { if (!dist.renameTo(backup)) throw IllegalStateException("Could not replace existing plugin"); movedOld = true }
+			if (!stageDist.renameTo(dist)) throw IllegalStateException("Could not write plugin")
+		} catch (e: Exception) { if (movedOld) backup.renameTo(dist); throw e }
 		backup.deleteRecursively(); stage.deleteRecursively()
 		return Result(id, manifest.optString("name", id))
 	}

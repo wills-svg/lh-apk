@@ -188,6 +188,19 @@ async function fetchCatalog(row: PiProviderConfig): Promise<Array<Record<string,
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 let refreshing: Promise<void> | undefined;
+let lastRefreshAt = 0;
+/** How long a fetched catalog counts as fresh for GET /api/models. */
+const CATALOG_FRESH_MS = 10 * 60_000;
+
+/** Stale-while-revalidate for the picker: a GET must not wait on every
+ *  provider's network /models (measured 1.8–2.5 s per call on a phone, vs
+ *  ~30 ms for every other route). Serve the cached catalog at once and
+ *  revalidate behind it; only a first run with no cache waits. */
+export function refreshPiModelsIfStale(): Promise<void> {
+	if (Date.now() - lastRefreshAt < CATALOG_FRESH_MS) return Promise.resolve();
+	const pending = refreshPiModels();
+	return Object.keys(liveModels).length > 0 ? Promise.resolve() : pending;
+}
 
 /** Pull every live catalog now; re-register what changed. Never throws. */
 export function refreshPiModels(): Promise<void> {
@@ -204,7 +217,7 @@ export function refreshPiModels(): Promise<void> {
 			try { writeFileSync(MODEL_CACHE_FILE, JSON.stringify(liveModels)); } catch { /* read-only data dir */ }
 			syncPiProviders();
 		}
-	})().finally(() => { refreshing = undefined; });
+	})().finally(() => { refreshing = undefined; lastRefreshAt = Date.now(); });
 	return refreshing;
 }
 

@@ -11,8 +11,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -83,26 +84,29 @@ class RenderEngine(private val ctx: Context) {
 	private fun serve(client: Socket) {
 		try {
 			client.soTimeout = HARD_TIMEOUT_MS.toInt()
-			val input = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
-			val requestLine = input.readLine() ?: return
+			// Bytes, not chars: Content-Length counts UTF-8 BYTES. Reading it as
+			// chars waited for more characters than a non-ASCII page contains
+			// (emoji, CJK, accents) and hung until the 45 s timeout.
+			val input = BufferedInputStream(client.getInputStream(), 1 shl 16)
+			val requestLine = readLine(input) ?: return
 			if (!requestLine.contains("/render")) { respond(client, 404, """{"error":"not found"}"""); return }
 			var length = 0
 			while (true) {
-				val line = input.readLine() ?: break
+				val line = readLine(input) ?: break
 				if (line.isEmpty()) break
 				if (line.startsWith("Content-Length:", ignoreCase = true)) {
 					length = line.substringAfter(':').trim().toIntOrNull() ?: 0
 				}
 			}
 			if (length <= 0 || length > MAX_BODY) { respond(client, 400, """{"error":"body required"}"""); return }
-			val body = CharArray(length)
+			val body = ByteArray(length)
 			var read = 0
 			while (read < length) {
 				val n = input.read(body, read, length - read)
 				if (n < 0) break
 				read += n
 			}
-			val json = JSONObject(String(body, 0, read))
+			val json = JSONObject(String(body, 0, read, Charsets.UTF_8))
 			val result = render(
 				json.optString("html"),
 				json.optLong("settleMs", 2000L),
@@ -116,9 +120,23 @@ class RenderEngine(private val ctx: Context) {
 		}
 	}
 
+	/** One CRLF-terminated header line, decoded as ASCII; null at EOF. */
+	private fun readLine(input: InputStream): String? {
+		val line = ByteArrayOutputStream(128)
+		while (true) {
+			val b = input.read()
+			if (b < 0) return if (line.size() == 0) null else line.toString("US-ASCII")
+			if (b == '\n'.code) break
+			if (b != '\r'.code) line.write(b)
+			if (line.size() > 16 * 1024) throw IllegalStateException("header too long")
+		}
+		return line.toString("US-ASCII")
+	}
+
 	private fun respond(client: Socket, status: Int, body: String) {
 		val bytes = body.toByteArray(Charsets.UTF_8)
-		val head = "HTTP/1.1 $status OK\r\n" +
+		val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 404 -> "Not Found"; else -> "Internal Server Error" }
+		val head = "HTTP/1.1 $status $reason\r\n" +
 			"Content-Type: application/json; charset=utf-8\r\n" +
 			"Content-Length: ${bytes.size}\r\n" +
 			"Connection: close\r\n\r\n"
@@ -145,6 +163,17 @@ class RenderEngine(private val ctx: Context) {
 
 		main.post {
 			var view: WebView? = null
+			// Tear the probe view down as soon as the verdict is in. It used to
+			// stay attached for the full 45 s, so back-to-back demo checks piled
+			// up live WebViews (each a renderer's worth of memory) and slowed
+			// the app's own page.
+			var disposed = false
+			val dispose = Runnable {
+				if (!disposed) {
+					disposed = true
+					try { (view?.parent as? android.view.ViewGroup)?.removeView(view); view?.destroy() } catch (_: Exception) {}
+				}
+			}
 			try {
 				view = WebView(ctx)
 				// Invisible but ATTACHED: an unattached WebView does not run timers
@@ -199,13 +228,18 @@ class RenderEngine(private val ctx: Context) {
 						view!!.evaluateJavascript(expr.toString()) { raw ->
 							try {
 								if (raw != null && raw != "null") {
-									val parsed = JSONObject(raw.trim().removeSurrounding("\"").replace("\\\"", "\""))
+									// evaluateJavascript hands back the JSON ENCODING of the
+									// string; decode it properly. Unescaping only \" by hand
+									// broke on any \n or \\ and silently dropped the probe.
+									val decoded = org.json.JSONArray("[$raw]").getString(0)
+									val parsed = JSONObject(decoded)
 									val errs = parsed.optJSONArray("errors")
 									if (errs != null) for (i in 0 until errs.length()) pageErrors.add(errs.getString(i))
 									if (probe != null && parsed.has("probe")) result.put("probeResult", parsed.get("probe"))
 								}
 							} catch (_: Exception) { /* probe result stays absent */ }
 							done.countDown()
+							main.post(dispose)
 						}
 					} catch (_: Exception) {
 						done.countDown()
@@ -219,10 +253,8 @@ class RenderEngine(private val ctx: Context) {
 				pageErrors.add(e.message ?: "render failed")
 				done.countDown()
 			}
-			// Cleanup after the latch releases; scheduled from the same thread.
-			main.postDelayed({
-				try { (view?.parent as? android.view.ViewGroup)?.removeView(view); view?.destroy() } catch (_: Exception) {}
-			}, HARD_TIMEOUT_MS)
+			// Backstop: a page whose script never yields still gets torn down.
+			main.postDelayed(dispose, HARD_TIMEOUT_MS + 1_000)
 		}
 
 		if (!done.await(HARD_TIMEOUT_MS, TimeUnit.MILLISECONDS)) pageErrors.add("render timed out")
