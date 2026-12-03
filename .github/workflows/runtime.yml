@@ -77,6 +77,21 @@ jobs:
           npm run plugins:build-core
           npm run plugins:build-authoring
 
+      # The overlay's own tests, run against the real upstream tree (they
+      # import server/* which the device cannot load). Scoped to the files
+      # this repo changes or adds, so an unrelated upstream flake can't block
+      # a release — and a regression in OUR code always does.
+      - name: Test the overlay
+        working-directory: app
+        run: |
+          set -e
+          files=$(cd ../pack/source && find tests -name '*.test.ts' -o -name '*.test.tsx' | sort)
+          echo "overlay tests:"; echo "$files" | sed 's/^/  /'
+          NODE_ENV=test npx tsx --test $files
+          for p in $(cd ../pack/source/plugins && ls); do
+            if [ -d "plugins/$p/tests" ]; then (cd "plugins/$p" && echo "plugin $p:" && node --test tests/*.test.cjs); fi
+          done
+
       # The device build disables minification to fit RAM; a real runner has
       # plenty, so the shipped runtime is minified.
       - name: Build (webpack)
