@@ -15,10 +15,10 @@ describe("the catalog", () => {
 	it("lists the curated app-service keys (provider keys live in the provider table)", () => {
 		assert.deepEqual(
 			AUTH_KEYS.map((k) => k.id),
-			["DEEPGRAM_API_KEY", "TAVILY_API_KEY", "BRAVE_API_KEY", "EXA_API_KEY", "FIRECRAWL_API_KEY", "OLLAMA_API_KEY",
-				"SEARXNG_BASE_URL", "FOURGET_URL", "DEGOOG_URL", "DUCKDUCKGO_URL", "QODER_API_KEY", "PERPLEXITY_SESSION"],
+			["DEEPGRAM_API_KEY", "TAVILY_API_KEY", "QODER_API_KEY", "PERPLEXITY_SESSION", "BRAVE_API_KEY", "EXA_API_KEY", "FIRECRAWL_API_KEY", "OLLAMA_API_KEY",
+				"SEARXNG_BASE_URL", "FOURGET_URL", "DEGOOG_URL", "DUCKDUCKGO_URL"],
 		);
-		// Qoder (PAT) and Perplexity (free-account session cookie) were appended by this build.
+		// Qoder (PAT) and Perplexity (free-account session cookie) are this build's additions (catalog order: after Tavily).
 		for (const k of AUTH_KEYS) {
 			assert.ok(k.label.length > 0, `${k.id} has a label`);
 			assert.ok(k.description.length > 0, `${k.id} has a description`);

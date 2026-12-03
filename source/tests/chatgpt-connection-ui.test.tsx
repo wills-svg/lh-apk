@@ -84,7 +84,7 @@ test("Keys page has the ordered sections including Providers, Accounts (OAuth) a
  globalThis.fetch = async (url) => {
   if (url === "/api/claude-code") return Response.json({ state: "not-found", version: null, minimumVersion: "2.1.259" });
   // The Providers group (this build's adaptive provider table) renders only after its own load.
-  if (url === "/api/pi-providers") return Response.json({ providers: [] });
+  if (url === "/api/pi-providers") return Response.json({ providers: [{ id: "tokenmax", name: "tokenmax", baseUrl: "https://example.invalid/v1", envVar: "TOKENMAX_API_KEY", refresh: null, enabled: true, modelsPinned: false, shipped: true, freeOnly: false, modelCount: 3, keyPresent: true }] });
   assert.equal(url, "/api/keys");
   return Response.json({ providers: [{ id: "openai", envVar: "OPENAI_API_KEY", label: "OpenAI" }], keys: [{ id: "FUTURE_VAR", info: null, present: true, masked: "…abcd", source: "file", shadowedByEnv: false }] });
  };
