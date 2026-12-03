@@ -27,7 +27,7 @@ function dateLabels(day) {
 }
 
 export function mountDashboard({ container, signal }) {
-  const root = element('section', 'fc-dashboard'); root.setAttribute('aria-label', 'Spaced repetition');
+  const root = element('section', 'fc-dashboard'); root.setAttribute('aria-label', 'Progress');
   const heading = element('h2', 'fc-dashboard-heading', 'Progress');
   const summary = element('div', 'fc-progress');
   const loading = element('p', 'fc-muted', 'Loading statistics…'); loading.setAttribute('role', 'status');

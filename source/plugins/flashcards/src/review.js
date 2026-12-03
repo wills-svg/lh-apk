@@ -50,7 +50,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
     if (owner.signal.aborted) return;
     const session = lifetime(owner.signal);
     // Progress belongs to the logical session, not a replayable presentation.
-    let practiceIndex = 0, ratings = 0, again = 0;
+    let practiceIndex = 0, ratedCount = 0, againCount = 0;
     let handle, closed = false;
     const close = () => {
       if (closed) return;
@@ -145,7 +145,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
           if (pending.aborted) return;
           const cs = reset();
           if (!result.ticket) {
-            if (ratings) footer.append(el("p", "fc-review-meta", `This session: ${ratings} scheduled ${ratings === 1 ? "rating" : "ratings"}, ${again} marked Again.`));
+            if (ratedCount) footer.append(el("p", "fc-review-meta", `This session: ${ratedCount} scheduled ${ratedCount === 1 ? "rating" : "ratings"}, ${againCount} marked Again.`));
             footer.append(el("p", "fc-review-meta", result.nextDue ? `No cards ready. Next due ${new Date(result.nextDue).toLocaleString()}.` : "No cards due in this selection."));
             if (result.nextDue) {
               const arm = () => {
@@ -190,7 +190,7 @@ export function createReviewController({ ctx, signal, button, markdown, onRated 
                   // Do not cancel accepted work when the view closes. A transport
                   // retry of the same rating uses the exact same request identity.
                   await ctx.call("rate-review", { ticketId: ticket.id, rating, requestId: requests.get(rating) });
-                  accepted = true; ratings++; if (rating === 1) again++;
+                  accepted = true; ratedCount++; if (rating === 1) againCount++;
                 } catch (cause) {
                   failed(cause);
                   return;
